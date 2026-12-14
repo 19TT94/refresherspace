@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Components
+import Callout from '../components/Callout'
 import {
   BackLink,
   Button,
@@ -14,10 +15,17 @@ import {
   PageHeader,
 } from '../components/ui'
 
+// Agent
+import { gradeAnswer } from '../agent/grade'
+import { askHint } from '../agent/hint'
+import type { GradeResult } from '../agent/grade'
+
 // Utils
+import { recordAttempt } from '../lib/attempts'
 import { getCollection, getDeck, loadStore } from '../lib/store'
 
 // Types
+import type { AttemptSource, AttemptVerdict } from '../types/attempt'
 import type { Flashcard } from '../types/deck'
 
 const shuffleCards = (cards: Flashcard[]) => {
@@ -41,6 +49,9 @@ const PracticePage = () => {
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [finished, setFinished] = useState(false)
+  const [passStartedAt, setPassStartedAt] = useState(() =>
+    new Date().toISOString(),
+  )
 
   useEffect(() => {
     if (!deck) return
@@ -48,6 +59,7 @@ const PracticePage = () => {
     setIndex(0)
     setFlipped(false)
     setFinished(false)
+    setPassStartedAt(new Date().toISOString())
   }, [deck])
 
   const card = order[index]
@@ -60,7 +72,54 @@ const PracticePage = () => {
     setIndex(0)
     setFlipped(false)
     setFinished(false)
+    setPassStartedAt(new Date().toISOString())
   }, [deck])
+
+  const mark = (verdict: AttemptVerdict, source: AttemptSource) => {
+    if (!deck || !card) return
+    recordAttempt(
+      {
+        deckId: deck.id,
+        cardId: card.id,
+        at: new Date().toISOString(),
+        verdict,
+        source,
+      },
+      passStartedAt,
+    )
+  }
+
+  const [checking, setChecking] = useState(false)
+  const [grade, setGrade] = useState<GradeResult | null>(null)
+  const [gradeError, setGradeError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setGrade(null)
+    setGradeError(null)
+  }, [card?.id])
+
+  const submitAnswer = async (answer: string) => {
+    if (!card || checking) return
+    setChecking(true)
+    setFlipped(true)
+    setGrade(null)
+    setGradeError(null)
+    try {
+      const result = await gradeAnswer({
+        front: card.front,
+        back: card.back,
+        answer,
+      })
+      setGrade(result)
+      mark(result.pass ? 'pass' : 'fail', 'agent')
+    } catch (error) {
+      setGradeError(
+        error instanceof Error ? error.message : 'Could not check the answer.',
+      )
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const goNext = useCallback(() => {
     if (index >= total - 1) {
@@ -94,6 +153,7 @@ const PracticePage = () => {
       if (event.target instanceof HTMLElement) {
         const tag = event.target.tagName
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+        if (event.target.closest('form')) return
       }
 
       if (event.key === ' ' || event.key === 'Enter') {
@@ -201,6 +261,25 @@ const PracticePage = () => {
               back={<Markdown emptyLabel="Back is empty">{card.back}</Markdown>}
             />
 
+            {/* TODO: restore the "How did you do?" Mark correct / Mark incorrect
+                row here (manual source) once the attempt log is backed by a
+                real store; it is hidden until then. */}
+            {flipped && (checking || grade || gradeError) && (
+              <ResultPanel>
+                <PanelTitle>Agent check</PanelTitle>
+                {checking && <FeedbackText>Checking…</FeedbackText>}
+                {grade && (
+                  <FeedbackText role="status">
+                    <strong>{grade.pass ? 'Correct' : 'Incorrect'}</strong>
+                    <span>{grade.feedback}</span>
+                  </FeedbackText>
+                )}
+                {gradeError && (
+                  <FeedbackError role="alert">{gradeError}</FeedbackError>
+                )}
+              </ResultPanel>
+            )}
+
             <Controls>
               <Button
                 type="button"
@@ -222,6 +301,16 @@ const PracticePage = () => {
               <Button type="button" variant="primary" onClick={goNext}>
                 {index >= total - 1 ? 'Finish' : 'Next'}
               </Button>
+              <Callout
+                triggerLabel="Check my answer with the agent"
+                inputLabel="Your answer"
+                submitLabel="Check"
+                askLabel="Ask a question"
+                onSubmit={submitAnswer}
+                onAsk={(question) => askHint({ front: card.front, question })}
+                busy={checking}
+                resetKey={card.id}
+              />
             </Controls>
           </>
         )}
@@ -329,4 +418,37 @@ const FinishedActions = styled.div`
   gap: ${({ theme }) => theme.spacing[3]};
   flex-wrap: wrap;
   justify-content: center;
+`
+
+const ResultPanel = styled.div`
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[3]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.background};
+`
+
+const FeedbackText = styled.p`
+  margin: 0;
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[2]};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const FeedbackError = styled.p`
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.danger};
+`
+
+const PanelTitle = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.muted};
 `
