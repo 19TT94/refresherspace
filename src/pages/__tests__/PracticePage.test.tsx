@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
@@ -6,6 +6,7 @@ import { ThemeProvider } from 'styled-components'
 import PracticePage from '../PracticePage'
 
 import { theme } from '../../styles/theme'
+import { DICTATION_NOTICE_KEY } from '../../hooks/useSpeechRecognition'
 import { ATTEMPT_LOG_KEY } from '../../types/attempt'
 import { STORAGE_KEY } from '../../types/deck'
 
@@ -74,6 +75,50 @@ const askAgent = async (answer: string) => {
   await openCallout()
   await userEvent.type(screen.getByLabelText('Your answer'), answer)
   await userEvent.click(screen.getByRole('button', { name: 'Check' }))
+}
+
+class FakeRecognition {
+  static instances: FakeRecognition[] = []
+  started = false
+  onresult: ((event: unknown) => void) | null = null
+  onerror: ((event: unknown) => void) | null = null
+  onend: (() => void) | null = null
+
+  constructor() {
+    FakeRecognition.instances.push(this)
+  }
+
+  start() {
+    this.started = true
+  }
+
+  stop() {
+    this.started = false
+    this.onend?.()
+  }
+
+  hear(transcript: string) {
+    this.emit(transcript, true)
+  }
+
+  hearInterim(transcript: string) {
+    this.emit(transcript, false)
+  }
+
+  private emit(transcript: string, isFinal: boolean) {
+    const result = Object.assign([{ transcript }], { isFinal })
+    act(() => this.onresult?.({ resultIndex: 0, results: [result] }))
+  }
+
+  fail(error: string) {
+    act(() => this.onerror?.({ error }))
+  }
+}
+
+const installRecognition = ({ accepted = true } = {}) => {
+  if (accepted) localStorage.setItem(DICTATION_NOTICE_KEY, 'true')
+  FakeRecognition.instances = []
+  vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
 }
 
 describe('PracticePage grading', () => {
@@ -195,5 +240,109 @@ describe('PracticePage grading', () => {
     const sent = vi.mocked(fetch).mock.calls[0][1]?.body as string
     expect(sent).toContain('Capital of France?')
     expect(sent).not.toContain('Paris')
+  })
+
+  it('hides the mic when the browser has no speech recognition', async () => {
+    mockModelReply('{"pass": true, "feedback": "Yes."}')
+    renderPractice()
+    await openCallout()
+
+    expect(screen.queryByRole('button', { name: /dictat/i })).toBeNull()
+    await userEvent.type(screen.getByLabelText('Your answer'), 'Paris')
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Paris')
+  })
+
+  it('puts a dictated transcript in the answer box without submitting it', async () => {
+    installRecognition()
+    mockModelReply('{"pass": true, "feedback": "Yes."}')
+    renderPractice()
+    await openCallout()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+    FakeRecognition.instances[0].hear('the capital is Paris')
+
+    const box = screen.getByLabelText('Your answer')
+    expect(box).toHaveValue('the capital is Paris')
+    expect(fetch).not.toHaveBeenCalled()
+
+    await userEvent.type(box, ' I think')
+    expect(box).toHaveValue('the capital is Paris I think')
+  })
+
+  it('asks before the first dictation and remembers the answer', async () => {
+    installRecognition({ accepted: false })
+    const { unmount } = renderPractice()
+    await openCallout()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+
+    expect(screen.getByText(/may leave your device/i)).toBeInTheDocument()
+    expect(FakeRecognition.instances).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(FakeRecognition.instances[0].started).toBe(true)
+
+    unmount()
+    renderPractice()
+    await openCallout()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+
+    expect(screen.queryByText(/may leave your device/i)).toBeNull()
+    expect(FakeRecognition.instances[1].started).toBe(true)
+  })
+
+  it('shows an error when dictation fails and keeps the box usable', async () => {
+    installRecognition()
+    renderPractice()
+    await openCallout()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+    FakeRecognition.instances[0].fail('not-allowed')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/microphone/i)
+    await userEvent.type(screen.getByLabelText('Your answer'), 'Paris')
+    expect(screen.getByLabelText('Your answer')).toHaveValue('Paris')
+  })
+
+  it('shows when dictation is listening and lets you stop it', async () => {
+    installRecognition()
+    renderPractice()
+    await openCallout()
+    expect(screen.queryByText('Listening…')).toBeNull()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+    expect(screen.getByText('Listening…')).toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop dictation' }),
+    )
+    expect(FakeRecognition.instances[0].started).toBe(false)
+    expect(screen.queryByText('Listening…')).toBeNull()
+  })
+
+  it('shows words as they are heard and only adds finished ones to the box', async () => {
+    installRecognition()
+    renderPractice()
+    await openCallout()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start dictation' }),
+    )
+
+    FakeRecognition.instances[0].hearInterim('the capital')
+    expect(screen.getByText('the capital')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your answer')).toHaveValue('')
+
+    FakeRecognition.instances[0].hear('the capital is Paris')
+    expect(screen.getByLabelText('Your answer')).toHaveValue(
+      'the capital is Paris',
+    )
+    expect(screen.queryByText('the capital')).toBeNull()
   })
 })

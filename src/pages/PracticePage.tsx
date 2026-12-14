@@ -305,6 +305,7 @@ const PracticePage = () => {
                 triggerLabel="Check my answer with the agent"
                 inputLabel="Your answer"
                 submitLabel="Check"
+                dictation
                 askLabel="Ask a question"
                 onSubmit={submitAnswer}
                 onAsk={(question) => askHint({ front: card.front, question })}
