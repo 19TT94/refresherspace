@@ -12,7 +12,7 @@ import {
 import styled from 'styled-components'
 
 // Components
-import { Button, CardTitle } from './ui'
+import { Bubble, Button, CardTitle } from './ui'
 
 // Utils
 import { chatWithOllama } from '../lib/ollamaChat'
@@ -314,17 +314,17 @@ const ChatDrawer = ({
               <MessageList>
                 {messages.map((message) => (
                   <MessageItem key={message.id} $role={message.role}>
-                    <Bubble
-                      $role={message.role}
+                    <MessageBubble
+                      $tone={message.role === 'user' ? 'accent' : 'neutral'}
                       $error={Boolean(message.error)}
                     >
                       {message.content}
-                    </Bubble>
+                    </MessageBubble>
                   </MessageItem>
                 ))}
                 {pending ? (
                   <MessageItem $role="assistant">
-                    <PendingBubble>Thinking…</PendingBubble>
+                    <MessageBubble $pending>Thinking…</MessageBubble>
                   </MessageItem>
                 ) : null}
               </MessageList>
@@ -501,31 +501,8 @@ const MessageItem = styled.li<{ $role: ChatRole }>`
     $role === 'user' ? 'flex-end' : 'flex-start'};
 `
 
-const Bubble = styled.div<{ $role: ChatRole; $error?: boolean }>`
+const MessageBubble = styled(Bubble)`
   max-width: 85%;
-  padding: ${({ theme }) => `${theme.spacing[2]} ${theme.spacing[3]}`};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: ${({ theme, $error }) =>
-    $error ? theme.colors.danger : theme.colors.text};
-  background: ${({ theme, $role }) =>
-    $role === 'user' ? theme.colors.primarySoft : theme.colors.surfaceHover};
-  border: ${({ theme, $error }) =>
-    $error ? `1px solid ${theme.colors.danger}` : '1px solid transparent'};
-`
-
-const PendingBubble = styled.div`
-  max-width: 85%;
-  padding: ${({ theme }) => `${theme.spacing[2]} ${theme.spacing[3]}`};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  line-height: 1.5;
-  font-style: italic;
-  color: ${({ theme }) => theme.colors.muted};
-  background: ${({ theme }) => theme.colors.surfaceHover};
 `
 
 const Composer = styled.form`
