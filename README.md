@@ -34,14 +34,28 @@ ollama pull llama3.2         # once; then you can close that terminal
 
 Then open a deck → **Agent** → send a message. The hardcoded model is `llama3.2` in `src/lib/ollamaChat.ts`.
 
+### Claude instead of Ollama
+
+For local testing, a script can answer the Agent drawer with Claude. It needs the [`claude` CLI](https://code.claude.com/docs/en/setup), installed and logged in.
+
+```bash
+npm run agent:claude   # alongside npm run dev
+```
+
+- It listens on Ollama's port (`11434`), so stop Ollama first. No app code changes; the drawer still says "Ollama".
+- Messages are sent to Anthropic and count against your own usage.
+- It defaults to Sonnet. To use another model: `CLAUDE_MODEL=haiku npm run agent:claude`.
+- It is for your own machine only, not for serving other people.
+
 ## Scripts
 
-| Command           | Description                        |
-| ----------------- | ---------------------------------- |
-| `npm run dev`     | Start Vite dev server              |
-| `npm run build`   | Typecheck and build for production |
-| `npm run preview` | Preview the production build       |
-| `npm run lint`    | Run Oxlint                         |
+| Command                | Description                         |
+| ---------------------- | ----------------------------------- |
+| `npm run dev`          | Start Vite dev server               |
+| `npm run agent:claude` | Answer the Agent drawer with Claude |
+| `npm run build`        | Typecheck and build for production  |
+| `npm run preview`      | Preview the production build        |
+| `npm run lint`         | Run Oxlint                          |
 
 ## Project structure
 
