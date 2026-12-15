@@ -1,4 +1,4 @@
-import type { Attempt } from '../types/attempt'
+import type { Attempt, AttemptVerdict } from '../types/attempt'
 import { ATTEMPT_LOG_KEY } from '../types/attempt'
 
 const isAttempt = (value: unknown): value is Attempt =>
@@ -19,6 +19,23 @@ export const loadAttempts = (): Attempt[] => {
   } catch {
     return []
   }
+}
+
+/** Each card's most recent saved verdict for a deck, keyed by card id. */
+export const latestVerdicts = (
+  deckId: string,
+  cardIds: string[],
+): Record<string, AttemptVerdict> => {
+  const known = new Set(cardIds)
+  const latest: Record<string, Attempt> = {}
+  for (const entry of loadAttempts()) {
+    if (entry.deckId !== deckId || !known.has(entry.cardId)) continue
+    const current = latest[entry.cardId]
+    if (!current || entry.at >= current.at) latest[entry.cardId] = entry
+  }
+  return Object.fromEntries(
+    Object.entries(latest).map(([cardId, entry]) => [cardId, entry.verdict]),
+  )
 }
 
 /**

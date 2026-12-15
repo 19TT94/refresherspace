@@ -38,6 +38,27 @@ const seedDeck = () => {
   )
 }
 
+const seedExtraCards = (count: number) => {
+  const store = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+  for (let n = 2; n < 2 + count; n += 1) {
+    store.decks[0].cards.push({
+      id: `card-${n}`,
+      front: `Question ${n}?`,
+      back: `Answer ${n}`,
+      frontPlain: `Question ${n}?`,
+      backPlain: `Answer ${n}`,
+    })
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
+}
+
+const seedTwoCardDeck = () => seedExtraCards(1)
+
+const markCurrent = async (name: 'Mark correct' | 'Mark incorrect') => {
+  await flipCard()
+  await userEvent.click(screen.getByRole('button', { name }))
+}
+
 const renderPractice = () =>
   render(
     <ThemeProvider theme={theme}>
@@ -48,6 +69,16 @@ const renderPractice = () =>
       </MemoryRouter>
     </ThemeProvider>,
   )
+
+const seedAttempts = (attempts: object[]) =>
+  localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify(attempts))
+
+const savedAttempt = (
+  cardId: string,
+  verdict: 'pass' | 'fail',
+  at = '2026-01-02T00:00:00.000Z',
+  deckId = 'deck-1',
+) => ({ deckId, cardId, at, verdict, source: 'manual' })
 
 const readLog = () =>
   JSON.parse(localStorage.getItem(ATTEMPT_LOG_KEY) ?? '[]') as unknown[]
@@ -125,8 +156,7 @@ describe('PracticePage grading', () => {
   beforeEach(seedDeck)
   afterEach(() => vi.unstubAllGlobals())
 
-  // TODO: re-enable once manual marking is restored (see PracticePage)
-  it.skip('logs a pass when a card is marked correct', async () => {
+  it('logs a pass when a card is marked correct', async () => {
     renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
@@ -136,8 +166,7 @@ describe('PracticePage grading', () => {
     ])
   })
 
-  // TODO: re-enable once manual marking is restored (see PracticePage)
-  it.skip('logs a fail when a card is marked incorrect', async () => {
+  it('logs a fail when a card is marked incorrect', async () => {
     renderPractice()
     await flipCard()
     await userEvent.click(
@@ -149,11 +178,156 @@ describe('PracticePage grading', () => {
     ])
   })
 
-  // TODO: re-enable once manual marking is restored (see PracticePage)
-  it.skip('updates the result when the same card is re-marked', async () => {
+  it('replaces the mark buttons with a status once a card is marked correct', async () => {
     renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
+
+    expect(screen.getByText('Marked correct')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Mark correct' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Mark incorrect' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('brings the mark buttons back on Change and updates the status when re-marked', async () => {
+    renderPractice()
+    await flipCard()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mark incorrect' }),
+    )
+
+    expect(screen.getByText('Marked incorrect')).toBeInTheDocument()
+    expect(screen.queryByText('Marked correct')).not.toBeInTheDocument()
+  })
+
+  it('keeps a marked status per card when moving between cards', async () => {
+    seedTwoCardDeck()
+    renderPractice()
+    await flipCard()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await flipCard()
+
+    expect(
+      screen.getByRole('button', { name: 'Mark correct' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Marked correct')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    await flipCard()
+
+    expect(screen.getByText('Marked correct')).toBeInTheDocument()
+  })
+
+  it('shows accuracy only once cards are marked, as correct over practiced', async () => {
+    seedExtraCards(3)
+    renderPractice()
+
+    expect(screen.queryByText(/correct/)).not.toBeInTheDocument()
+
+    await markCurrent('Mark correct')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await markCurrent('Mark correct')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await markCurrent('Mark incorrect')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await markCurrent('Mark incorrect')
+
+    expect(screen.getByText('50% correct')).toBeInTheDocument()
+  })
+
+  it('updates the accuracy when a mark is changed', async () => {
+    renderPractice()
+    await markCurrent('Mark correct')
+    expect(screen.getByText('100% correct')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mark incorrect' }),
+    )
+
+    expect(screen.getByText('0% correct')).toBeInTheDocument()
+  })
+
+  it('shows saved accuracy and the saved status of a card when practice opens', async () => {
+    seedAttempts([savedAttempt('card-1', 'pass')])
+    renderPractice()
+
+    expect(screen.getByText('100% correct')).toBeInTheDocument()
+
+    await flipCard()
+
+    expect(screen.getByText('Marked correct')).toBeInTheDocument()
+  })
+
+  it('counts the latest saved attempt when a card has several', async () => {
+    seedAttempts([
+      savedAttempt('card-1', 'pass', '2026-01-03T00:00:00.000Z'),
+      savedAttempt('card-1', 'fail', '2026-01-02T00:00:00.000Z'),
+    ])
+    renderPractice()
+
+    expect(screen.getByText('100% correct')).toBeInTheDocument()
+  })
+
+  it('ignores saved attempts that belong to other decks', () => {
+    seedAttempts([savedAttempt('card-1', 'pass', undefined, 'deck-2')])
+    renderPractice()
+
+    expect(screen.queryByText(/correct/)).not.toBeInTheDocument()
+  })
+
+  it('keeps saved results and accuracy after Shuffle & restart', async () => {
+    seedAttempts([savedAttempt('card-1', 'pass')])
+    renderPractice()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Shuffle & restart' }),
+    )
+
+    expect(screen.getByText('100% correct')).toBeInTheDocument()
+  })
+
+  it('shows how many cards are completed with the accuracy next to it', () => {
+    seedExtraCards(3)
+    seedAttempts([
+      savedAttempt('card-1', 'pass'),
+      savedAttempt('card-2', 'fail'),
+      savedAttempt('card-3', 'pass'),
+    ])
+    renderPractice()
+
+    expect(screen.getByText('3 of 4 completed')).toBeInTheDocument()
+    expect(screen.getByText('67% correct')).toBeInTheDocument()
+    expect(screen.queryByText(/left/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Card \d+ of/)).not.toBeInTheDocument()
+  })
+
+  it('raises the completed count when a card is marked but not when its mark is changed', async () => {
+    seedExtraCards(3)
+    renderPractice()
+
+    expect(screen.getByText('0 of 4 completed')).toBeInTheDocument()
+
+    await markCurrent('Mark correct')
+    expect(screen.getByText('1 of 4 completed')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mark incorrect' }),
+    )
+    expect(screen.getByText('1 of 4 completed')).toBeInTheDocument()
+  })
+
+  it('updates the result when the same card is re-marked', async () => {
+    renderPractice()
+    await flipCard()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
     await userEvent.click(
       screen.getByRole('button', { name: 'Mark incorrect' }),
     )
@@ -200,12 +374,12 @@ describe('PracticePage grading', () => {
     expect(readLog()).toEqual([])
   })
 
-  // TODO: re-enable once manual marking is restored (see PracticePage)
-  it.skip('lets a manual mark override an agent verdict and logs it as manual', async () => {
+  it('lets a manual mark override an agent verdict and logs it as manual', async () => {
     mockModelReply('{"pass": false, "feedback": "Not quite."}')
     renderPractice()
     await askAgent('Parris')
     await screen.findByText('Incorrect')
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
 
     expect(readLog()).toMatchObject([
@@ -240,6 +414,18 @@ describe('PracticePage grading', () => {
     const sent = vi.mocked(fetch).mock.calls[0][1]?.body as string
     expect(sent).toContain('Capital of France?')
     expect(sent).not.toContain('Paris')
+  })
+
+  it('shows how many cards were marked at the end of a session', async () => {
+    renderPractice()
+    await flipCard()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
+
+    expect(screen.getByText('Session complete')).toBeInTheDocument()
+    expect(screen.getByText('1 correct')).toBeInTheDocument()
+    expect(screen.getByText('0 incorrect')).toBeInTheDocument()
+    expect(screen.getByText('0 unmarked')).toBeInTheDocument()
   })
 
   it('hides the mic when the browser has no speech recognition', async () => {
