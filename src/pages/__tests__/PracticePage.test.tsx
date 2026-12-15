@@ -531,4 +531,16 @@ describe('PracticePage grading', () => {
     )
     expect(screen.queryByText('the capital')).toBeNull()
   })
+
+  it('keeps the keyboard hint dismissed once it has been dismissed', async () => {
+    const { unmount } = renderPractice()
+    expect(screen.getByText(/Space \/ Enter flips/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss hint' }))
+    expect(screen.queryByText(/Space \/ Enter flips/)).toBeNull()
+
+    unmount()
+    renderPractice()
+    expect(screen.queryByText(/Space \/ Enter flips/)).toBeNull()
+  })
 })
