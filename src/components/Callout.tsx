@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import styled from 'styled-components'
+import styled, { keyframes } from 'styled-components'
+
+// Hooks
+import {
+  acceptDictationNotice,
+  hasAcceptedDictationNotice,
+  useSpeechRecognition,
+} from '../hooks/useSpeechRecognition'
 
 // Components
 import { Bubble, Button, IconButton } from './ui'
@@ -20,6 +27,8 @@ interface CalloutProps {
   busy?: boolean
   /** Clears the text and reply when this value changes. */
   resetKey?: string
+  /** Shows a mic button that dictates into the text box when supported. */
+  dictation?: boolean
   /** Trigger icon; defaults to a speech bubble. */
   icon?: ReactNode
 }
@@ -40,6 +49,23 @@ const DefaultIcon = () => (
   </svg>
 )
 
+const MicIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="9" y="2" width="6" height="12" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v4" />
+  </svg>
+)
+
 const Callout = ({
   triggerLabel,
   inputLabel,
@@ -49,6 +75,7 @@ const Callout = ({
   onAsk,
   busy = false,
   resetKey,
+  dictation = false,
   icon = <DefaultIcon />,
 }: CalloutProps) => {
   const [open, setOpen] = useState(false)
@@ -56,6 +83,24 @@ const Callout = ({
   const [asking, setAsking] = useState(false)
   const [reply, setReply] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
+
+  const speech = useSpeechRecognition((transcript) =>
+    setText((current) => (current ? `${current} ${transcript}` : transcript)),
+  )
+  const showMic = dictation && speech.supported
+  const [noticeOpen, setNoticeOpen] = useState(false)
+
+  const toggleDictation = () => {
+    if (speech.listening) return speech.stop()
+    if (!hasAcceptedDictationNotice()) return setNoticeOpen(true)
+    speech.start()
+  }
+
+  const acceptNotice = () => {
+    acceptDictationNotice()
+    setNoticeOpen(false)
+    speech.start()
+  }
 
   const close = useCallback(() => setOpen(false), [])
   const disabled = asking || busy || !text.trim()
@@ -120,6 +165,40 @@ const Callout = ({
             </ReplyBubble>
           )}
           {replyError && <ReplyError role="alert">{replyError}</ReplyError>}
+          {noticeOpen && (
+            <Notice role="status">
+              <span>
+                Dictated audio may leave your device. Chrome sends it to Google
+                to be transcribed.
+              </span>
+              <NoticeActions>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setNoticeOpen(false)}
+                >
+                  Not now
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={acceptNotice}
+                >
+                  Accept
+                </Button>
+              </NoticeActions>
+            </Notice>
+          )}
+          {speech.listening && (
+            <Listening role="status">
+              <Dot aria-hidden="true" />
+              <span>Listening…</span>
+              {speech.interim && <Heard>{speech.interim}</Heard>}
+            </Listening>
+          )}
+          {speech.error && <ReplyError role="alert">{speech.error}</ReplyError>}
           <Input
             aria-label={inputLabel}
             rows={4}
@@ -128,6 +207,20 @@ const Callout = ({
             autoFocus
           />
           <Actions>
+            {showMic && (
+              <MicButton
+                type="button"
+                variant={speech.listening ? 'primary' : 'ghost'}
+                size="sm"
+                aria-label={
+                  speech.listening ? 'Stop dictation' : 'Start dictation'
+                }
+                aria-pressed={speech.listening}
+                onClick={toggleDictation}
+              >
+                <MicIcon />
+              </MicButton>
+            )}
             <Button type="button" variant="ghost" size="sm" onClick={close}>
               Cancel
             </Button>
@@ -215,6 +308,59 @@ const ReplyError = styled.p`
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.danger};
+`
+
+const pulse = keyframes`
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+`
+
+const Listening = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[2]};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.muted};
+`
+
+const Dot = styled.span`
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: ${({ theme }) => theme.colors.danger};
+  animation: ${pulse} 1.2s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`
+
+const Heard = styled.span`
+  font-style: italic;
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const Notice = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[3]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.background};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const NoticeActions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[2]};
+`
+
+const MicButton = styled(IconButton)`
+  margin-right: auto;
 `
 
 const Actions = styled.div`

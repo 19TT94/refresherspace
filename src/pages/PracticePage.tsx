@@ -21,7 +21,7 @@ import { askHint } from '../agent/hint'
 import type { GradeResult } from '../agent/grade'
 
 // Utils
-import { recordAttempt } from '../lib/attempts'
+import { latestVerdicts, recordAttempt } from '../lib/attempts'
 import { getCollection, getDeck, loadStore } from '../lib/store'
 
 // Types
@@ -49,6 +49,15 @@ const PracticePage = () => {
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [finished, setFinished] = useState(false)
+  const [marks, setMarks] = useState<Record<string, AttemptVerdict>>(() =>
+    deck
+      ? latestVerdicts(
+          deck.id,
+          deck.cards.map((item) => item.id),
+        )
+      : {},
+  )
+  const [changingId, setChangingId] = useState<string | null>(null)
   const [passStartedAt, setPassStartedAt] = useState(() =>
     new Date().toISOString(),
   )
@@ -60,10 +69,20 @@ const PracticePage = () => {
     setFlipped(false)
     setFinished(false)
     setPassStartedAt(new Date().toISOString())
+    setMarks(
+      latestVerdicts(
+        deck.id,
+        deck.cards.map((item) => item.id),
+      ),
+    )
+    setChangingId(null)
   }, [deck])
 
   const card = order[index]
   const total = order.length
+  const correctCount = Object.values(marks).filter((v) => v === 'pass').length
+  const incorrectCount = Object.values(marks).filter((v) => v === 'fail').length
+  const practicedCount = correctCount + incorrectCount
   const collection = deck ? getCollection(store, deck.collectionId) : undefined
 
   const restart = useCallback(() => {
@@ -73,6 +92,13 @@ const PracticePage = () => {
     setFlipped(false)
     setFinished(false)
     setPassStartedAt(new Date().toISOString())
+    setMarks(
+      latestVerdicts(
+        deck.id,
+        deck.cards.map((item) => item.id),
+      ),
+    )
+    setChangingId(null)
   }, [deck])
 
   const mark = (verdict: AttemptVerdict, source: AttemptSource) => {
@@ -87,6 +113,8 @@ const PracticePage = () => {
       },
       passStartedAt,
     )
+    setMarks((current) => ({ ...current, [card.id]: verdict }))
+    setChangingId(null)
   }
 
   const [checking, setChecking] = useState(false)
@@ -230,6 +258,11 @@ const PracticePage = () => {
             <FinishedCopy>
               You reviewed all {total} cards in this deck.
             </FinishedCopy>
+            <Tally>
+              <span>{correctCount} correct</span>
+              <span>{incorrectCount} incorrect</span>
+              <span>{total - correctCount - incorrectCount} unmarked</span>
+            </Tally>
             <FinishedActions>
               <Button type="button" variant="primary" onClick={restart}>
                 Practice again
@@ -247,7 +280,18 @@ const PracticePage = () => {
           <>
             <SessionBar>
               <Progress aria-live="polite">
-                Card {index + 1} of {total}
+                <span>
+                  {practicedCount} of {total} completed
+                </span>
+                {practicedCount > 0 && (
+                  <>
+                    {' · '}
+                    <span>
+                      {Math.round((correctCount / practicedCount) * 100)}%
+                      correct
+                    </span>
+                  </>
+                )}
               </Progress>
               <Hint>Space / Enter flips · ← → moves between cards</Hint>
             </SessionBar>
@@ -261,21 +305,59 @@ const PracticePage = () => {
               back={<Markdown emptyLabel="Back is empty">{card.back}</Markdown>}
             />
 
-            {/* TODO: restore the "How did you do?" Mark correct / Mark incorrect
-                row here (manual source) once the attempt log is backed by a
-                real store; it is hidden until then. */}
-            {flipped && (checking || grade || gradeError) && (
+            {flipped && (
               <ResultPanel>
-                <PanelTitle>Agent check</PanelTitle>
-                {checking && <FeedbackText>Checking…</FeedbackText>}
-                {grade && (
-                  <FeedbackText role="status">
-                    <strong>{grade.pass ? 'Correct' : 'Incorrect'}</strong>
-                    <span>{grade.feedback}</span>
-                  </FeedbackText>
+                {(checking || grade || gradeError) && (
+                  <>
+                    <PanelTitle>Agent check</PanelTitle>
+                    {checking && <FeedbackText>Checking…</FeedbackText>}
+                    {grade && (
+                      <FeedbackText role="status">
+                        <strong>{grade.pass ? 'Correct' : 'Incorrect'}</strong>
+                        <span>{grade.feedback}</span>
+                      </FeedbackText>
+                    )}
+                    {gradeError && (
+                      <FeedbackError role="alert">{gradeError}</FeedbackError>
+                    )}
+                  </>
                 )}
-                {gradeError && (
-                  <FeedbackError role="alert">{gradeError}</FeedbackError>
+                {marks[card.id] && changingId !== card.id ? (
+                  <MarkRow>
+                    <MarkStatus role="status">
+                      {marks[card.id] === 'pass'
+                        ? 'Marked correct'
+                        : 'Marked incorrect'}
+                    </MarkStatus>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setChangingId(card.id)}
+                    >
+                      Change
+                    </Button>
+                  </MarkRow>
+                ) : (
+                  <MarkRow>
+                    <MarkLabel>How did you do?</MarkLabel>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => mark('pass', 'manual')}
+                    >
+                      Mark correct
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => mark('fail', 'manual')}
+                    >
+                      Mark incorrect
+                    </Button>
+                  </MarkRow>
                 )}
               </ResultPanel>
             )}
@@ -305,6 +387,7 @@ const PracticePage = () => {
                 triggerLabel="Check my answer with the agent"
                 inputLabel="Your answer"
                 submitLabel="Check"
+                dictation
                 askLabel="Ask a question"
                 onSubmit={submitAnswer}
                 onAsk={(question) => askHint({ front: card.front, question })}
@@ -451,4 +534,31 @@ const PanelTitle = styled.span`
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.muted};
+`
+
+const MarkRow = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing[2]};
+`
+
+const MarkStatus = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const MarkLabel = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.muted};
+`
+
+const Tally = styled.p`
+  margin: 0;
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[4]};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-weight: ${({ theme }) => theme.fontWeights.semibold};
+  color: ${({ theme }) => theme.colors.text};
 `
