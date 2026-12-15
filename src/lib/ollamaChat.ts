@@ -47,6 +47,7 @@ const parseFailure = async (response: Response): Promise<string> => {
 export const chatWithOllama = async (
   turns: ChatTurn[],
   signal?: AbortSignal,
+  systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<string> => {
   // TODO: replace this hardcoded client with the BYOK/proxy client (#5 / #11)
   let response: Response
@@ -59,7 +60,7 @@ export const chatWithOllama = async (
         model: OLLAMA_MODEL,
         stream: false,
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: systemPrompt },
           ...turns.map((turn) => ({
             role: turn.role,
             content: turn.content,

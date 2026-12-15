@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import styled from 'styled-components'
+
+// Components
+import { Bubble, Button, IconButton } from './ui'
+
+interface CalloutProps {
+  /** Accessible name for the trigger button. */
+  triggerLabel: string
+  /** Accessible name for the text box. */
+  inputLabel: string
+  /** Label for the primary submit action. */
+  submitLabel: string
+  onSubmit: (text: string) => void
+  /** Optional secondary action: resolves to a reply shown above the input. */
+  askLabel?: string
+  onAsk?: (text: string) => Promise<string>
+  /** Disables the actions while the caller is busy with the submission. */
+  busy?: boolean
+  /** Clears the text and reply when this value changes. */
+  resetKey?: string
+  /** Trigger icon; defaults to a speech bubble. */
+  icon?: ReactNode
+}
+
+const DefaultIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+)
+
+const Callout = ({
+  triggerLabel,
+  inputLabel,
+  submitLabel,
+  onSubmit,
+  askLabel,
+  onAsk,
+  busy = false,
+  resetKey,
+  icon = <DefaultIcon />,
+}: CalloutProps) => {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [reply, setReply] = useState<string | null>(null)
+  const [replyError, setReplyError] = useState<string | null>(null)
+
+  const close = useCallback(() => setOpen(false), [])
+  const disabled = asking || busy || !text.trim()
+
+  useEffect(() => {
+    setReply(null)
+    setReplyError(null)
+    setText('')
+  }, [resetKey])
+
+  useEffect(() => {
+    if (!open) return
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [open, close])
+
+  const ask = async () => {
+    if (disabled || !onAsk) return
+    setAsking(true)
+    setReply(null)
+    setReplyError(null)
+    try {
+      setReply(await onAsk(text.trim()))
+      setText('')
+    } catch (error) {
+      setReplyError(
+        error instanceof Error ? error.message : 'Could not ask the agent.',
+      )
+    } finally {
+      setAsking(false)
+    }
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (disabled) return
+    setOpen(false)
+    onSubmit(text.trim())
+  }
+
+  return (
+    <Anchor>
+      <IconButton
+        type="button"
+        variant="secondary"
+        size="sm"
+        aria-label={triggerLabel}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {icon}
+      </IconButton>
+      {open && (
+        <Popover onSubmit={submit}>
+          {asking && <ReplyBubble $tone="accent">Thinking…</ReplyBubble>}
+          {reply && (
+            <ReplyBubble $tone="accent" role="status">
+              {reply}
+            </ReplyBubble>
+          )}
+          {replyError && <ReplyError role="alert">{replyError}</ReplyError>}
+          <Input
+            aria-label={inputLabel}
+            rows={4}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            autoFocus
+          />
+          <Actions>
+            <Button type="button" variant="ghost" size="sm" onClick={close}>
+              Cancel
+            </Button>
+            {askLabel && onAsk && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={ask}
+                disabled={disabled}
+              >
+                {askLabel}
+              </Button>
+            )}
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={disabled}
+            >
+              {submitLabel}
+            </Button>
+          </Actions>
+        </Popover>
+      )}
+    </Anchor>
+  )
+}
+
+export default Callout
+
+// Style Overrides
+const Anchor = styled.div`
+  position: relative;
+`
+
+const Popover = styled.form`
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.75rem);
+  z-index: 10;
+  width: min(22rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[3]};
+  border-radius: ${({ theme }) => theme.radii.lg};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+  box-shadow: ${({ theme }) => theme.shadows.card};
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0.9rem;
+    bottom: -0.4rem;
+    width: 0.75rem;
+    height: 0.75rem;
+    background: ${({ theme }) => theme.colors.surface};
+    border-right: 1px solid ${({ theme }) => theme.colors.border};
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    transform: rotate(45deg);
+  }
+`
+
+const ReplyBubble = styled(Bubble)`
+  width: 100%;
+  text-align: center;
+`
+
+const Input = styled.textarea`
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.inputBg};
+  color: ${({ theme }) => theme.colors.text};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  font-family: inherit;
+  line-height: 1.45;
+  resize: vertical;
+`
+
+const ReplyError = styled.p`
+  margin: 0;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.danger};
+`
+
+const Actions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[2]};
+`

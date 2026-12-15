@@ -1,0 +1,38 @@
+import type { Attempt } from '../types/attempt'
+import { ATTEMPT_LOG_KEY } from '../types/attempt'
+
+const isAttempt = (value: unknown): value is Attempt =>
+  typeof value === 'object' &&
+  value !== null &&
+  'deckId' in value &&
+  'cardId' in value &&
+  'at' in value &&
+  'verdict' in value &&
+  'source' in value
+
+export const loadAttempts = (): Attempt[] => {
+  try {
+    const parsed: unknown = JSON.parse(
+      localStorage.getItem(ATTEMPT_LOG_KEY) ?? '[]',
+    )
+    return Array.isArray(parsed) ? parsed.filter(isAttempt) : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Appends an attempt. An earlier entry for the same card made since
+ * `passStartedAt` (the current practice pass) is replaced, not duplicated.
+ */
+export const recordAttempt = (attempt: Attempt, passStartedAt: string) => {
+  const kept = loadAttempts().filter(
+    (entry) =>
+      !(
+        entry.deckId === attempt.deckId &&
+        entry.cardId === attempt.cardId &&
+        entry.at >= passStartedAt
+      ),
+  )
+  localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify([...kept, attempt]))
+}
