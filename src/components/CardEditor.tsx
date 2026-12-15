@@ -2,7 +2,14 @@ import { useState } from 'react'
 import styled from 'styled-components'
 
 // Components
-import { Button, Card, IconButton, Markdown, Modal } from './ui'
+import {
+  Button,
+  Card,
+  DismissibleHint,
+  IconButton,
+  Markdown,
+  Modal,
+} from './ui'
 
 // Types
 import type { Flashcard } from '../types/deck'
@@ -210,9 +217,9 @@ const CardEditor = ({
             Preview
           </Button>
         </ModeToggle>
-        <Hint>
+        <DismissibleHint id="editor-markdown">
           Markdown on edit · preview renders · JSON keeps plain text too.
-        </Hint>
+        </DismissibleHint>
       </Footer>
 
       <Modal
@@ -413,10 +420,4 @@ const Footer = styled.div`
 const ModeToggle = styled.div`
   display: inline-flex;
   gap: ${({ theme }) => theme.spacing[1]};
-`
-
-const Hint = styled.p`
-  margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.muted};
 `

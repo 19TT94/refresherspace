@@ -161,7 +161,7 @@ const DeckList = styled.div`
 
 const DeckRow = styled.div`
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: ${({ theme }) => theme.spacing[2]};
 `
 
