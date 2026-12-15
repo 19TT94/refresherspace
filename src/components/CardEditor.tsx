@@ -2,7 +2,7 @@ import { useState } from 'react'
 import styled from 'styled-components'
 
 // Components
-import { Button, Card, Markdown, Modal } from './ui'
+import { Button, Card, IconButton, Markdown, Modal } from './ui'
 
 // Types
 import type { Flashcard } from '../types/deck'
@@ -290,21 +290,6 @@ const Actions = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing[1]};
-`
-
-const IconButton = styled(Button)<{ $danger?: boolean }>`
-  min-height: 2.25rem;
-  width: 2.25rem;
-  padding: 0;
-
-  ${({ $danger, theme }) =>
-    $danger &&
-    `
-    &:hover:not(:disabled) {
-      color: ${theme.colors.danger};
-      background-color: ${theme.colors.surfaceHover};
-    }
-  `}
 `
 
 const ConfirmCopy = styled.p`

@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Components
-import { Button, Card, Markdown } from '../components/ui'
+import {
+  BackLink,
+  Button,
+  Card,
+  EmptyState,
+  FlipCard,
+  Markdown,
+  Page,
+  PageHeader,
+} from '../components/ui'
 
 // Utils
 import { getCollection, getDeck, loadStore } from '../lib/store'
@@ -43,9 +52,7 @@ const PracticePage = () => {
 
   const card = order[index]
   const total = order.length
-  const collection = deck
-    ? getCollection(store, deck.collectionId)
-    : undefined
+  const collection = deck ? getCollection(store, deck.collectionId) : undefined
 
   const restart = useCallback(() => {
     if (!deck) return
@@ -118,10 +125,10 @@ const PracticePage = () => {
   if (total === 0) {
     return (
       <Page>
-        <Header>
+        <PageHeader>
           <BackLink to={`/decks/${deck.id}`}>← Edit deck</BackLink>
           <Brand>{deck.title || 'Untitled deck'}</Brand>
-        </Header>
+        </PageHeader>
         <EmptyState>
           <p>This deck has no cards to practice yet.</p>
           <Button
@@ -138,7 +145,7 @@ const PracticePage = () => {
 
   return (
     <Page>
-      <Header>
+      <PageHeader>
         <NavRow>
           <BackLink to={`/decks/${deck.id}`}>← Edit deck</BackLink>
           <BackLink to="/">Decks</BackLink>
@@ -154,7 +161,7 @@ const PracticePage = () => {
             Shuffle & restart
           </Button>
         </TitleRow>
-      </Header>
+      </PageHeader>
 
       <Session>
         {finished ? (
@@ -185,37 +192,14 @@ const PracticePage = () => {
               <Hint>Space / Enter flips · ← → moves between cards</Hint>
             </SessionBar>
 
-            <Scene>
-              <FlipButton
-                type="button"
-                onClick={toggleFlip}
-                aria-pressed={flipped}
-                aria-label={
-                  flipped
-                    ? 'Showing back. Click to show front'
-                    : 'Showing front. Click to show back'
-                }
-              >
-                <Flipper $flipped={flipped}>
-                  <Face $side="front" aria-hidden={flipped}>
-                    <FaceTitle>Front</FaceTitle>
-                    <FaceBody>
-                      <Markdown emptyLabel="Front is empty">
-                        {card.front}
-                      </Markdown>
-                    </FaceBody>
-                  </Face>
-                  <Face $side="back" aria-hidden={!flipped}>
-                    <FaceTitle>Back</FaceTitle>
-                    <FaceBody>
-                      <Markdown emptyLabel="Back is empty">
-                        {card.back}
-                      </Markdown>
-                    </FaceBody>
-                  </Face>
-                </Flipper>
-              </FlipButton>
-            </Scene>
+            <FlipCard
+              flipped={flipped}
+              onToggle={toggleFlip}
+              front={
+                <Markdown emptyLabel="Front is empty">{card.front}</Markdown>
+              }
+              back={<Markdown emptyLabel="Back is empty">{card.back}</Markdown>}
+            />
 
             <Controls>
               <Button
@@ -249,39 +233,10 @@ const PracticePage = () => {
 export default PracticePage
 
 // Style Overrides
-const Page = styled.div`
-  min-height: 100dvh;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: ${({ theme }) =>
-    `${theme.spacing[6]} ${theme.spacing[4]} ${theme.spacing[6]}`};
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[4]};
-`
-
-const Header = styled.header`
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[3]};
-`
-
 const NavRow = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[4]};
-`
-
-const BackLink = styled(Link)`
-  width: fit-content;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.muted};
-  text-decoration: none;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.primary};
-  }
 `
 
 const TitleRow = styled.div`
@@ -331,84 +286,6 @@ const Progress = styled.p`
   color: ${({ theme }) => theme.colors.muted};
 `
 
-const Scene = styled.div`
-  flex: 1;
-  min-height: 18rem;
-  perspective: 1200px;
-  display: flex;
-  flex-direction: column;
-`
-
-const FlipButton = styled.button`
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-
-  &:focus-visible {
-    border-radius: ${({ theme }) => theme.radii.xl};
-    box-shadow: ${({ theme }) => theme.shadows.focus};
-  }
-`
-
-const Flipper = styled.div<{ $flipped: boolean }>`
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 16rem;
-  transform-style: preserve-3d;
-  transition: transform 0.55s ease;
-  transform: ${({ $flipped }) =>
-    $flipped ? 'rotateY(180deg)' : 'rotateY(0deg)'};
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`
-
-const Face = styled.div<{ $side: 'front' | 'back' }>`
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[5]};
-  border-radius: ${({ theme }) => theme.radii.xl};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: linear-gradient(
-    160deg,
-    ${({ theme }) => theme.colors.surface} 0%,
-    ${({ theme }) => theme.colors.primarySoft} 140%
-  );
-  box-shadow: ${({ theme }) => theme.shadows.card};
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: ${({ $side }) =>
-    $side === 'back' ? 'rotateY(180deg)' : 'rotateY(0deg)'};
-  overflow: hidden;
-`
-
-const FaceTitle = styled.span`
-  flex-shrink: 0;
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.muted};
-`
-
-const FaceBody = styled.div`
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-`
-
 const Controls = styled.div`
   flex-shrink: 0;
   display: flex;
@@ -452,14 +329,4 @@ const FinishedActions = styled.div`
   gap: ${({ theme }) => theme.spacing[3]};
   flex-wrap: wrap;
   justify-content: center;
-`
-
-const EmptyState = styled(Card)`
-  padding: ${({ theme }) => theme.spacing[8]} ${({ theme }) => theme.spacing[5]};
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing[4]};
-  text-align: center;
-  color: ${({ theme }) => theme.colors.muted};
 `

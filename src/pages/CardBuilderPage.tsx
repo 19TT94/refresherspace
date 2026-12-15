@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Hooks
@@ -9,7 +9,15 @@ import { useDeckEditor } from '../hooks/useDeckEditor'
 import CardEditor from '../components/CardEditor'
 import ChatDrawer from '../components/ChatDrawer'
 import JsonPreview from '../components/JsonPreview'
-import { Button, Card, Modal, SearchSelect } from '../components/ui'
+import {
+  BackLink,
+  Button,
+  Card,
+  Modal,
+  Page,
+  PageHeader,
+  SearchSelect,
+} from '../components/ui'
 
 // Utils
 import { importDeckFromJson } from '../lib/deckJson'
@@ -40,7 +48,7 @@ const CardBuilderPage = () => {
     downloadJson,
     reload,
   } = useDeckEditor(deckId)
-  
+
   const [jsonModalOpen, setJsonModalOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
@@ -153,7 +161,7 @@ const CardBuilderPage = () => {
     // TODO: pass deck + apply-draft handlers once ChatDrawer can propose cards
     <ChatDrawer open={agentOpen} onClose={() => setAgentOpen(false)}>
       <Page>
-        <Header>
+        <PageHeader>
           <BackLink to="/">← Decks</BackLink>
           <TitleRow>
             <div>
@@ -205,7 +213,7 @@ const CardBuilderPage = () => {
             </HeaderActions>
           </TitleRow>
           {importError && <ImportError role="alert">{importError}</ImportError>}
-        </Header>
+        </PageHeader>
 
         <EditorSection>
           <Toolbar>
@@ -275,35 +283,6 @@ const CardBuilderPage = () => {
 export default CardBuilderPage
 
 // Style Overrides
-
-const Page = styled.div`
-  min-height: 100dvh;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: ${({ theme }) =>
-    `${theme.spacing[6]} ${theme.spacing[4]} ${theme.spacing[6]}`};
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[4]};
-`
-
-const Header = styled.header`
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[3]};
-`
-
-const BackLink = styled(Link)`
-  width: fit-content;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.muted};
-  text-decoration: none;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.primary};
-  }
-`
 
 const TitleRow = styled.div`
   display: flex;

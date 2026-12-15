@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Components
 import ChatDrawer from '../components/ChatDrawer'
 import {
+  BackLink,
   Button,
   Card,
   CardTitle,
@@ -198,17 +198,6 @@ const Page = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing[10]};
-`
-
-const BackLink = styled(Link)`
-  width: fit-content;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.muted};
-  text-decoration: none;
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.primary};
-  }
 `
 
 const Brand = styled.h1`
