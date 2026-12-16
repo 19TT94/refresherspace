@@ -14,6 +14,7 @@ import {
 
 // Types
 import type { Flashcard } from '../types/deck'
+import type { Note } from '../types/note'
 
 type FaceMode = 'edit' | 'preview'
 
@@ -26,6 +27,12 @@ interface CardEditorProps {
   onRemove: () => void
   onPreviousCard: () => void
   onNextCard: () => void
+  /** Open study notes for this card. */
+  notes?: Note[]
+  onResolveNote?: (noteId: string) => void
+  /** Override prev/next availability (e.g. when filtered). */
+  hasPrevious?: boolean
+  hasNext?: boolean
 }
 
 const PencilIcon = () => (
@@ -76,6 +83,10 @@ const CardEditor = ({
   onRemove,
   onPreviousCard,
   onNextCard,
+  notes = [],
+  onResolveNote,
+  hasPrevious = index > 0,
+  hasNext = index < total - 1,
 }: CardEditorProps) => {
   const [flipped, setFlipped] = useState(false)
   const [mode, setMode] = useState<FaceMode>(initialMode)
@@ -95,6 +106,11 @@ const CardEditor = ({
         <CardLabel>
           Card {index + 1}
           <SideBadge $flipped={flipped}>{sideLabel}</SideBadge>
+          {notes.length > 0 && (
+            <NoteBadge>
+              {notes.length} open {notes.length === 1 ? 'note' : 'notes'}
+            </NoteBadge>
+          )}
         </CardLabel>
         <Actions>
           <IconButton
@@ -155,13 +171,31 @@ const CardEditor = ({
         }
       />
 
+      {notes.length > 0 && (
+        <NoteList aria-label="Study notes">
+          {notes.map((note) => (
+            <NoteItem key={note.id}>
+              <NoteText>{note.text}</NoteText>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onResolveNote?.(note.id)}
+              >
+                Done
+              </Button>
+            </NoteItem>
+          ))}
+        </NoteList>
+      )}
+
       <Controls>
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onPreviousCard}
-          disabled={index === 0}
+          disabled={!hasPrevious}
         >
           Previous
         </Button>
@@ -177,7 +211,7 @@ const CardEditor = ({
           type="button"
           variant="primary"
           onClick={onNextCard}
-          disabled={index === total - 1}
+          disabled={!hasNext}
         >
           Next
         </Button>
@@ -258,6 +292,43 @@ const SideBadge = styled.span<{ $flipped: boolean }>`
     $flipped ? theme.colors.primary : theme.colors.text};
   font-size: ${({ theme }) => theme.fontSizes.xs};
   font-weight: ${({ theme }) => theme.fontWeights.medium};
+`
+
+const NoteBadge = styled.span`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme }) => theme.colors.primarySoft};
+  color: ${({ theme }) => theme.colors.primary};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.medium};
+`
+
+const NoteList = styled.ul`
+  flex-shrink: 0;
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing[3]};
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing[2]};
+  border-radius: ${({ theme }) => theme.radii.md};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.background};
+`
+
+const NoteItem = styled.li`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+`
+
+const NoteText = styled.span`
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.text};
+  overflow-wrap: anywhere;
 `
 
 const Actions = styled.div`

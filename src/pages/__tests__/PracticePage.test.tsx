@@ -97,13 +97,16 @@ const mockModelReply = (content: string) =>
 const flipCard = () =>
   userEvent.click(screen.getByRole('button', { name: 'Flip' }))
 
-const openCallout = () =>
-  userEvent.click(
+// The response panel is visible by default; reopen it only if hidden.
+const openResponsePanel = async () => {
+  if (screen.queryByLabelText('Your answer')) return
+  await userEvent.click(
     screen.getByRole('button', { name: 'Check my answer with the agent' }),
   )
+}
 
 const askAgent = async (answer: string) => {
-  await openCallout()
+  await openResponsePanel()
   await userEvent.type(screen.getByLabelText('Your answer'), answer)
   await userEvent.click(screen.getByRole('button', { name: 'Check' }))
 }
@@ -390,7 +393,7 @@ describe('PracticePage grading', () => {
   it('answers a question in the modal without flipping or logging', async () => {
     mockModelReply("Think about the country's largest river city.")
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.type(screen.getByLabelText('Your answer'), 'Any hint?')
     await userEvent.click(
       screen.getByRole('button', { name: 'Ask a question' }),
@@ -404,7 +407,7 @@ describe('PracticePage grading', () => {
   it('never sends the card back to the model when asking a question', async () => {
     mockModelReply('A hint.')
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.type(screen.getByLabelText('Your answer'), 'Any hint?')
     await userEvent.click(
       screen.getByRole('button', { name: 'Ask a question' }),
@@ -431,7 +434,7 @@ describe('PracticePage grading', () => {
   it('hides the mic when the browser has no speech recognition', async () => {
     mockModelReply('{"pass": true, "feedback": "Yes."}')
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
 
     expect(screen.queryByRole('button', { name: /dictat/i })).toBeNull()
     await userEvent.type(screen.getByLabelText('Your answer'), 'Paris')
@@ -442,7 +445,7 @@ describe('PracticePage grading', () => {
     installRecognition()
     mockModelReply('{"pass": true, "feedback": "Yes."}')
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
     )
@@ -459,7 +462,7 @@ describe('PracticePage grading', () => {
   it('asks before the first dictation and remembers the answer', async () => {
     installRecognition({ accepted: false })
     const { unmount } = renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
     )
@@ -472,7 +475,7 @@ describe('PracticePage grading', () => {
 
     unmount()
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
     )
@@ -484,7 +487,7 @@ describe('PracticePage grading', () => {
   it('shows an error when dictation fails and keeps the box usable', async () => {
     installRecognition()
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
     )
@@ -498,7 +501,7 @@ describe('PracticePage grading', () => {
   it('shows when dictation is listening and lets you stop it', async () => {
     installRecognition()
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     expect(screen.queryByText('Listening…')).toBeNull()
 
     await userEvent.click(
@@ -516,7 +519,7 @@ describe('PracticePage grading', () => {
   it('shows words as they are heard and only adds finished ones to the box', async () => {
     installRecognition()
     renderPractice()
-    await openCallout()
+    await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
     )
