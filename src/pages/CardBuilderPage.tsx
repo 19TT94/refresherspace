@@ -21,6 +21,7 @@ import {
 
 // Utils
 import { importDeckFromJson } from '../lib/deckJson'
+import { markNoteDone, openNotesByCard } from '../lib/notes'
 
 // Types
 import type { Flashcard } from '../types/deck'
@@ -54,6 +55,8 @@ const CardBuilderPage = () => {
   const [activeCardId, setActiveCardId] = useState('')
   const [cardQuery, setCardQuery] = useState('')
   const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('preview')
+  const [onlyWithNotes, setOnlyWithNotes] = useState(false)
+  const [notesByCard, setNotesByCard] = useState(() => openNotesByCard(deckId))
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -75,18 +78,34 @@ const CardBuilderPage = () => {
   const activeCard =
     deck && activeIndex >= 0 ? deck.cards[activeIndex] : deck?.cards[0]
 
+  const refreshNotes = () => setNotesByCard(openNotesByCard(deckId))
+  const notedCount = deck
+    ? deck.cards.filter((card) => notesByCard[card.id]?.length).length
+    : 0
+
+  // Cards reachable via the picker and Previous/Next (filtered when on)
+  const navCards = useMemo(() => {
+    if (!deck) return []
+    return onlyWithNotes
+      ? deck.cards.filter(
+          (card) => notesByCard[card.id]?.length || card.id === activeCardId,
+        )
+      : deck.cards
+  }, [deck, onlyWithNotes, notesByCard, activeCardId])
+
   // Map all cards in the deck for search select
   const allCards = useMemo(() => {
     if (!deck || !activeCard) return []
     return deck.cards
       .map((card, index) => ({ card, index }))
       .filter(({ card }) => card.id !== activeCard.id)
+      .filter(({ card }) => !onlyWithNotes || notesByCard[card.id]?.length)
       .map(({ card, index }) => ({
         value: card.id,
-        label: cardOptionLabel(card, index),
+        label: `${notesByCard[card.id]?.length ? '● ' : ''}${cardOptionLabel(card, index)}`,
         keywords: `${card.frontPlain} ${card.backPlain} ${card.front} ${card.back}`,
       }))
-  }, [deck, activeCard])
+  }, [deck, activeCard, onlyWithNotes, notesByCard])
 
   if (!deck || !activeCard) {
     return <Navigate to="/" replace />
@@ -140,7 +159,8 @@ const CardBuilderPage = () => {
   }
 
   const handlePreviousCard = () => {
-    const previous = deck.cards[resolvedIndex - 1]
+    const navIndex = navCards.findIndex((card) => card.id === activeCard.id)
+    const previous = navCards[navIndex - 1]
     if (!previous) return
     setEditorMode('preview')
     setActiveCardId(previous.id)
@@ -148,7 +168,8 @@ const CardBuilderPage = () => {
   }
 
   const handleNextCard = () => {
-    const next = deck.cards[resolvedIndex + 1]
+    const navIndex = navCards.findIndex((card) => card.id === activeCard.id)
+    const next = navCards[navIndex + 1]
     if (!next) return
     setEditorMode('preview')
     setActiveCardId(next.id)
@@ -233,6 +254,26 @@ const CardBuilderPage = () => {
             </CardPicker>
             <Button
               type="button"
+              variant={onlyWithNotes ? 'primary' : 'outline'}
+              size="sm"
+              aria-pressed={onlyWithNotes}
+              onClick={() => {
+                const fresh = openNotesByCard(deckId)
+                setNotesByCard(fresh)
+                if (!onlyWithNotes) {
+                  const first = deck.cards.find((c) => fresh[c.id]?.length)
+                  if (first) {
+                    setEditorMode('preview')
+                    setActiveCardId(first.id)
+                  }
+                }
+                setOnlyWithNotes((current) => !current)
+              }}
+            >
+              With open notes ({notedCount})
+            </Button>
+            <Button
+              type="button"
               variant="primary"
               size="sm"
               onClick={handleAddCard}
@@ -252,6 +293,18 @@ const CardBuilderPage = () => {
               onRemove={handleRemoveCard}
               onPreviousCard={handlePreviousCard}
               onNextCard={handleNextCard}
+              notes={notesByCard[activeCard.id]}
+              onResolveNote={(noteId) => {
+                markNoteDone(noteId)
+                refreshNotes()
+              }}
+              hasPrevious={
+                navCards.findIndex((c) => c.id === activeCard.id) > 0
+              }
+              hasNext={
+                navCards.findIndex((c) => c.id === activeCard.id) <
+                navCards.length - 1
+              }
             />
           </ActiveEditor>
         </EditorSection>

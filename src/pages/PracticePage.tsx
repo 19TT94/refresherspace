@@ -23,6 +23,7 @@ import type { GradeResult } from '../agent/grade'
 
 // Utils
 import { latestVerdicts, recordAttempt } from '../lib/attempts'
+import { addNote, openNotesByCard } from '../lib/notes'
 import { getDeck, loadStore } from '../lib/store'
 
 // Types
@@ -37,6 +38,23 @@ const shuffleCards = (cards: Flashcard[]) => {
   }
   return next
 }
+
+const NoteCountIcon = () => (
+  <svg
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+    <path d="M14 3v6h6M8 13h8M8 17h5" />
+  </svg>
+)
 
 const PracticePage = () => {
   const { deckId = '' } = useParams()
@@ -59,6 +77,7 @@ const PracticePage = () => {
       : {},
   )
   const [changingId, setChangingId] = useState<string | null>(null)
+  const [openNotes, setOpenNotes] = useState(() => openNotesByCard(deckId))
   const [passStartedAt, setPassStartedAt] = useState(() =>
     new Date().toISOString(),
   )
@@ -295,14 +314,26 @@ const PracticePage = () => {
               </DismissibleHint>
             </SessionBar>
 
-            <FlipCard
-              flipped={flipped}
-              onToggle={toggleFlip}
-              front={
-                <Markdown emptyLabel="Front is empty">{card.front}</Markdown>
-              }
-              back={<Markdown emptyLabel="Back is empty">{card.back}</Markdown>}
-            />
+            <CardWrap>
+              {(openNotes[card.id]?.length ?? 0) > 0 && (
+                <NoteCount
+                  title={`${openNotes[card.id].length} open ${openNotes[card.id].length === 1 ? 'note' : 'notes'} on this card`}
+                >
+                  <NoteCountIcon />
+                  {openNotes[card.id].length}
+                </NoteCount>
+              )}
+              <FlipCard
+                flipped={flipped}
+                onToggle={toggleFlip}
+                front={
+                  <Markdown emptyLabel="Front is empty">{card.front}</Markdown>
+                }
+                back={
+                  <Markdown emptyLabel="Back is empty">{card.back}</Markdown>
+                }
+              />
+            </CardWrap>
 
             {flipped && (
               <ResultPanel>
@@ -390,6 +421,11 @@ const PracticePage = () => {
                 askLabel="Ask a question"
                 onSubmit={submitAnswer}
                 onAsk={(question) => askHint({ front: card.front, question })}
+                noteLabel="Save as note"
+                onNote={(text) => {
+                  addNote(deck.id, card.id, text)
+                  setOpenNotes(openNotesByCard(deck.id))
+                }}
                 busy={checking}
                 resetKey={card.id}
               />
@@ -449,6 +485,30 @@ const Progress = styled.p`
   font-size: ${({ theme }) => theme.fontSizes.sm};
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
   color: ${({ theme }) => theme.colors.muted};
+`
+
+const CardWrap = styled.div`
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+`
+
+const NoteCount = styled.span`
+  position: absolute;
+  top: ${({ theme }) => theme.spacing[2]};
+  right: ${({ theme }) => theme.spacing[2]};
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme }) => theme.colors.primarySoft};
+  color: ${({ theme }) => theme.colors.primary};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  font-weight: ${({ theme }) => theme.fontWeights.medium};
 `
 
 const Controls = styled.div`

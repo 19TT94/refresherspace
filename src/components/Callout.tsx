@@ -23,6 +23,9 @@ interface CalloutProps {
   /** Optional secondary action: resolves to a reply shown above the input. */
   askLabel?: string
   onAsk?: (text: string) => Promise<string>
+  /** Optional secondary action: saves the text as a note and closes. */
+  noteLabel?: string
+  onNote?: (text: string) => void
   /** Disables the actions while the caller is busy with the submission. */
   busy?: boolean
   /** Clears the text and reply when this value changes. */
@@ -66,6 +69,57 @@ const MicIcon = () => (
   </svg>
 )
 
+const QuestionIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" />
+  </svg>
+)
+
+const NoteIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+    <path d="M14 3v6h6M8 13h8M8 17h5" />
+  </svg>
+)
+
+const CheckIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="m8 12 3 3 5-6" />
+  </svg>
+)
+
 const Callout = ({
   triggerLabel,
   inputLabel,
@@ -73,6 +127,8 @@ const Callout = ({
   onSubmit,
   askLabel,
   onAsk,
+  noteLabel,
+  onNote,
   busy = false,
   resetKey,
   dictation = false,
@@ -83,6 +139,7 @@ const Callout = ({
   const [asking, setAsking] = useState(false)
   const [reply, setReply] = useState<string | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
+  const [noteSaved, setNoteSaved] = useState(false)
 
   const speech = useSpeechRecognition((transcript) =>
     setText((current) => (current ? `${current} ${transcript}` : transcript)),
@@ -108,8 +165,18 @@ const Callout = ({
   useEffect(() => {
     setReply(null)
     setReplyError(null)
+    setNoteSaved(false)
     setText('')
   }, [resetKey])
+
+  useEffect(() => {
+    if (!noteSaved) return
+    const timer = window.setTimeout(() => {
+      setNoteSaved(false)
+      setOpen(false)
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [noteSaved])
 
   useEffect(() => {
     if (!open) return
@@ -135,6 +202,14 @@ const Callout = ({
     } finally {
       setAsking(false)
     }
+  }
+
+  const saveNote = () => {
+    if (disabled || !onNote) return
+    onNote(text.trim())
+    setText('')
+    setReply(null)
+    setNoteSaved(true)
   }
 
   const submit = (event: FormEvent) => {
@@ -165,6 +240,11 @@ const Callout = ({
             </ReplyBubble>
           )}
           {replyError && <ReplyError role="alert">{replyError}</ReplyError>}
+          {noteSaved && (
+            <ReplyBubble $tone="accent" role="status">
+              Note saved
+            </ReplyBubble>
+          )}
           {noticeOpen && (
             <Notice role="status">
               <span>
@@ -203,7 +283,10 @@ const Callout = ({
             aria-label={inputLabel}
             rows={4}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value)
+              setNoteSaved(false)
+            }}
             autoFocus
           />
           <Actions>
@@ -225,24 +308,41 @@ const Callout = ({
               Cancel
             </Button>
             {askLabel && onAsk && (
-              <Button
+              <IconButton
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={ask}
                 disabled={disabled}
+                aria-label={askLabel}
+                title={askLabel}
               >
-                {askLabel}
-              </Button>
+                <QuestionIcon />
+              </IconButton>
             )}
-            <Button
+            {noteLabel && onNote && (
+              <IconButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={saveNote}
+                disabled={disabled}
+                aria-label={noteLabel}
+                title={noteLabel}
+              >
+                <NoteIcon />
+              </IconButton>
+            )}
+            <IconButton
               type="submit"
               variant="primary"
               size="sm"
               disabled={disabled}
+              aria-label={submitLabel}
+              title={submitLabel}
             >
-              {submitLabel}
-            </Button>
+              <CheckIcon />
+            </IconButton>
           </Actions>
         </Popover>
       )}
