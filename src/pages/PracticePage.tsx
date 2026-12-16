@@ -424,6 +424,26 @@ const PracticePage = () => {
               </Panel>
             )}
 
+            {responseOpen && (
+              <ResponsePanel
+                title="Your response"
+                inputLabel="Your answer"
+                submitLabel="Check"
+                dictation
+                askLabel="Ask a question"
+                onSubmit={submitAnswer}
+                onAsk={(question) => askHint({ front: card.front, question })}
+                noteLabel="Save as note"
+                onNote={(text) => {
+                  addNote(deck.id, card.id, text)
+                  setOpenNotes(openNotesByCard(deck.id))
+                }}
+                busy={checking}
+                resetKey={card.id}
+                onClose={closeResponse}
+              />
+            )}
+
             <Controls>
               <Button
                 type="button"
@@ -456,26 +476,6 @@ const PracticePage = () => {
                 <ChatIcon />
               </ResponseToggle>
             </Controls>
-
-            {responseOpen && (
-              <ResponsePanel
-                title="Your response"
-                inputLabel="Your answer"
-                submitLabel="Check"
-                dictation
-                askLabel="Ask a question"
-                onSubmit={submitAnswer}
-                onAsk={(question) => askHint({ front: card.front, question })}
-                noteLabel="Save as note"
-                onNote={(text) => {
-                  addNote(deck.id, card.id, text)
-                  setOpenNotes(openNotesByCard(deck.id))
-                }}
-                busy={checking}
-                resetKey={card.id}
-                onClose={closeResponse}
-              />
-            )}
           </>
         )}
       </Session>
