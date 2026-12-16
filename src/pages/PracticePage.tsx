@@ -465,7 +465,9 @@ const PracticePage = () => {
                 dictation
                 askLabel="Ask a question"
                 onSubmit={submitAnswer}
-                onAsk={(question) => askHint({ front: card.front, question })}
+                onAsk={(question) =>
+                  askHint({ front: card.front, back: card.back, question })
+                }
                 noteLabel="Save as note"
                 onNote={(text) => {
                   addNote(deck.id, card.id, text)
