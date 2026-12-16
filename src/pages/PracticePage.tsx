@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Components
-import Callout from '../components/Callout'
+import ResponsePanel from '../components/ResponsePanel'
 import {
   BackLink,
   Button,
@@ -14,6 +14,9 @@ import {
   Markdown,
   Page,
   PageHeader,
+  Panel,
+  PanelTitle,
+  IconButton,
 } from '../components/ui'
 
 // Agent
@@ -38,6 +41,22 @@ const shuffleCards = (cards: Flashcard[]) => {
   }
   return next
 }
+
+const ChatIcon = () => (
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+)
 
 const NoteCountIcon = () => (
   <svg
@@ -138,16 +157,23 @@ const PracticePage = () => {
 
   const [checking, setChecking] = useState(false)
   const [grade, setGrade] = useState<GradeResult | null>(null)
+  const [submittedAnswer, setSubmittedAnswer] = useState('')
+  const [responseOpen, setResponseOpen] = useState(true)
+  const closeResponse = useCallback(() => setResponseOpen(false), [])
   const [gradeError, setGradeError] = useState<string | null>(null)
 
   useEffect(() => {
     setGrade(null)
     setGradeError(null)
+    setSubmittedAnswer('')
+    setResponseOpen(true)
   }, [card?.id])
 
   const submitAnswer = async (answer: string) => {
     if (!card || checking) return
     setChecking(true)
+    setResponseOpen(false)
+    setSubmittedAnswer(answer)
     setFlipped(true)
     setGrade(null)
     setGradeError(null)
@@ -336,10 +362,16 @@ const PracticePage = () => {
             </CardWrap>
 
             {flipped && (
-              <ResultPanel>
+              <Panel>
                 {(checking || grade || gradeError) && (
                   <>
                     <PanelTitle>Agent check</PanelTitle>
+                    {submittedAnswer && (
+                      <SubmittedAnswer>
+                        <span>Your answer</span>
+                        {submittedAnswer}
+                      </SubmittedAnswer>
+                    )}
                     {checking && <FeedbackText>Checking…</FeedbackText>}
                     {grade && (
                       <FeedbackText role="status">
@@ -389,7 +421,7 @@ const PracticePage = () => {
                     </Button>
                   </MarkRow>
                 )}
-              </ResultPanel>
+              </Panel>
             )}
 
             <Controls>
@@ -413,8 +445,21 @@ const PracticePage = () => {
               <Button type="button" variant="primary" onClick={goNext}>
                 {index >= total - 1 ? 'Finish' : 'Next'}
               </Button>
-              <Callout
-                triggerLabel="Check my answer with the agent"
+              <ResponseToggle
+                type="button"
+                variant={responseOpen ? 'primary' : 'secondary'}
+                size="sm"
+                aria-label="Check my answer with the agent"
+                aria-expanded={responseOpen}
+                onClick={() => setResponseOpen((current) => !current)}
+              >
+                <ChatIcon />
+              </ResponseToggle>
+            </Controls>
+
+            {responseOpen && (
+              <ResponsePanel
+                title="Your response"
                 inputLabel="Your answer"
                 submitLabel="Check"
                 dictation
@@ -428,8 +473,9 @@ const PracticePage = () => {
                 }}
                 busy={checking}
                 resetKey={card.id}
+                onClose={closeResponse}
               />
-            </Controls>
+            )}
           </>
         )}
       </Session>
@@ -512,12 +558,18 @@ const NoteCount = styled.span`
 `
 
 const Controls = styled.div`
+  position: relative;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: ${({ theme }) => theme.spacing[3]};
   flex-wrap: wrap;
+`
+
+const ResponseToggle = styled(IconButton)`
+  position: absolute;
+  right: 0;
 `
 
 const FinishedPanel = styled.div`
@@ -550,17 +602,6 @@ const FinishedActions = styled.div`
   justify-content: center;
 `
 
-const ResultPanel = styled.div`
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]};
-  border-radius: ${({ theme }) => theme.radii.md};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.background};
-`
-
 const FeedbackText = styled.p`
   margin: 0;
   display: flex;
@@ -575,12 +616,22 @@ const FeedbackError = styled.p`
   color: ${({ theme }) => theme.colors.danger};
 `
 
-const PanelTitle = styled.span`
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.muted};
+const SubmittedAnswer = styled.blockquote`
+  margin: 0;
+  padding: ${({ theme }) => `${theme.spacing[1]} ${theme.spacing[3]}`};
+  border-left: 3px solid ${({ theme }) => theme.colors.border};
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  color: ${({ theme }) => theme.colors.text};
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  span {
+    font-size: ${({ theme }) => theme.fontSizes.xs};
+    color: ${({ theme }) => theme.colors.muted};
+  }
 `
 
 const MarkRow = styled.div`

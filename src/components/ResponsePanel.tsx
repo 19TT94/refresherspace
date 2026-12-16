@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import styled, { keyframes } from 'styled-components'
 
 // Hooks
@@ -10,11 +10,11 @@ import {
 } from '../hooks/useSpeechRecognition'
 
 // Components
-import { Bubble, Button, IconButton } from './ui'
+import { Bubble, Button, IconButton, Panel, PanelTitle } from './ui'
 
-interface CalloutProps {
-  /** Accessible name for the trigger button. */
-  triggerLabel: string
+interface ResponsePanelProps {
+  /** Heading shown above the text box. */
+  title: string
   /** Accessible name for the text box. */
   inputLabel: string
   /** Label for the primary submit action. */
@@ -23,7 +23,7 @@ interface CalloutProps {
   /** Optional secondary action: resolves to a reply shown above the input. */
   askLabel?: string
   onAsk?: (text: string) => Promise<string>
-  /** Optional secondary action: saves the text as a note and closes. */
+  /** Optional secondary action: saves the text as a note. */
   noteLabel?: string
   onNote?: (text: string) => void
   /** Disables the actions while the caller is busy with the submission. */
@@ -32,25 +32,9 @@ interface CalloutProps {
   resetKey?: string
   /** Shows a mic button that dictates into the text box when supported. */
   dictation?: boolean
-  /** Trigger icon; defaults to a speech bubble. */
-  icon?: ReactNode
+  /** Called when the panel should close (cancel, Escape, after a note). */
+  onClose: () => void
 }
-
-const DefaultIcon = () => (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-  </svg>
-)
 
 const MicIcon = () => (
   <svg
@@ -120,8 +104,8 @@ const CheckIcon = () => (
   </svg>
 )
 
-const Callout = ({
-  triggerLabel,
+const ResponsePanel = ({
+  title,
   inputLabel,
   submitLabel,
   onSubmit,
@@ -132,9 +116,8 @@ const Callout = ({
   busy = false,
   resetKey,
   dictation = false,
-  icon = <DefaultIcon />,
-}: CalloutProps) => {
-  const [open, setOpen] = useState(false)
+  onClose,
+}: ResponsePanelProps) => {
   const [text, setText] = useState('')
   const [asking, setAsking] = useState(false)
   const [reply, setReply] = useState<string | null>(null)
@@ -159,7 +142,6 @@ const Callout = ({
     speech.start()
   }
 
-  const close = useCallback(() => setOpen(false), [])
   const disabled = asking || busy || !text.trim()
 
   useEffect(() => {
@@ -173,19 +155,18 @@ const Callout = ({
     if (!noteSaved) return
     const timer = window.setTimeout(() => {
       setNoteSaved(false)
-      setOpen(false)
+      onClose()
     }, 1000)
     return () => window.clearTimeout(timer)
-  }, [noteSaved])
+  }, [noteSaved, onClose])
 
   useEffect(() => {
-    if (!open) return
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
+      if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [open, close])
+  }, [onClose])
 
   const ask = async () => {
     if (disabled || !onAsk) return
@@ -215,175 +196,134 @@ const Callout = ({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (disabled) return
-    setOpen(false)
     onSubmit(text.trim())
   }
 
   return (
-    <Anchor>
-      <IconButton
-        type="button"
-        variant="secondary"
-        size="sm"
-        aria-label={triggerLabel}
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {icon}
-      </IconButton>
-      {open && (
-        <Popover onSubmit={submit}>
-          {asking && <ReplyBubble $tone="accent">Thinking…</ReplyBubble>}
-          {reply && (
-            <ReplyBubble $tone="accent" role="status">
-              {reply}
-            </ReplyBubble>
-          )}
-          {replyError && <ReplyError role="alert">{replyError}</ReplyError>}
-          {noteSaved && (
-            <ReplyBubble $tone="accent" role="status">
-              Note saved
-            </ReplyBubble>
-          )}
-          {noticeOpen && (
-            <Notice role="status">
-              <span>
-                Dictated audio may leave your device. Chrome sends it to Google
-                to be transcribed.
-              </span>
-              <NoticeActions>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setNoticeOpen(false)}
-                >
-                  Not now
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={acceptNotice}
-                >
-                  Accept
-                </Button>
-              </NoticeActions>
-            </Notice>
-          )}
-          {speech.listening && (
-            <Listening role="status">
-              <Dot aria-hidden="true" />
-              <span>Listening…</span>
-              {speech.interim && <Heard>{speech.interim}</Heard>}
-            </Listening>
-          )}
-          {speech.error && <ReplyError role="alert">{speech.error}</ReplyError>}
-          <Input
-            aria-label={inputLabel}
-            rows={4}
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value)
-              setNoteSaved(false)
-            }}
-            autoFocus
-          />
-          <Actions>
-            {showMic && (
-              <MicButton
+    <Form onSubmit={submit}>
+      <Panel>
+        <PanelTitle>{title}</PanelTitle>
+        {asking && <ReplyBubble $tone="accent">Thinking…</ReplyBubble>}
+        {reply && (
+          <ReplyBubble $tone="accent" role="status">
+            {reply}
+          </ReplyBubble>
+        )}
+        {replyError && <ReplyError role="alert">{replyError}</ReplyError>}
+        {noteSaved && (
+          <ReplyBubble $tone="accent" role="status">
+            Note saved
+          </ReplyBubble>
+        )}
+        {noticeOpen && (
+          <Notice role="status">
+            <span>
+              Dictated audio may leave your device. Chrome sends it to Google to
+              be transcribed.
+            </span>
+            <NoticeActions>
+              <Button
                 type="button"
-                variant={speech.listening ? 'primary' : 'ghost'}
+                variant="ghost"
                 size="sm"
-                aria-label={
-                  speech.listening ? 'Stop dictation' : 'Start dictation'
-                }
-                aria-pressed={speech.listening}
-                onClick={toggleDictation}
+                onClick={() => setNoticeOpen(false)}
               >
-                <MicIcon />
-              </MicButton>
-            )}
-            <Button type="button" variant="ghost" size="sm" onClick={close}>
-              Cancel
-            </Button>
-            {askLabel && onAsk && (
-              <IconButton
+                Not now
+              </Button>
+              <Button
                 type="button"
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                onClick={ask}
-                disabled={disabled}
-                aria-label={askLabel}
-                title={askLabel}
+                onClick={acceptNotice}
               >
-                <QuestionIcon />
-              </IconButton>
-            )}
-            {noteLabel && onNote && (
-              <IconButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={saveNote}
-                disabled={disabled}
-                aria-label={noteLabel}
-                title={noteLabel}
-              >
-                <NoteIcon />
-              </IconButton>
-            )}
-            <IconButton
-              type="submit"
-              variant="primary"
+                Accept
+              </Button>
+            </NoticeActions>
+          </Notice>
+        )}
+        {speech.listening && (
+          <Listening role="status">
+            <Dot aria-hidden="true" />
+            <span>Listening…</span>
+            {speech.interim && <Heard>{speech.interim}</Heard>}
+          </Listening>
+        )}
+        {speech.error && <ReplyError role="alert">{speech.error}</ReplyError>}
+        <Input
+          aria-label={inputLabel}
+          rows={4}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value)
+            setNoteSaved(false)
+          }}
+          autoFocus
+        />
+        <Actions>
+          {showMic && (
+            <MicButton
+              type="button"
+              variant={speech.listening ? 'primary' : 'ghost'}
               size="sm"
-              disabled={disabled}
-              aria-label={submitLabel}
-              title={submitLabel}
+              aria-label={
+                speech.listening ? 'Stop dictation' : 'Start dictation'
+              }
+              aria-pressed={speech.listening}
+              onClick={toggleDictation}
             >
-              <CheckIcon />
+              <MicIcon />
+            </MicButton>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            Hide
+          </Button>
+          {askLabel && onAsk && (
+            <IconButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={ask}
+              disabled={disabled}
+              aria-label={askLabel}
+              title={askLabel}
+            >
+              <QuestionIcon />
             </IconButton>
-          </Actions>
-        </Popover>
-      )}
-    </Anchor>
+          )}
+          {noteLabel && onNote && (
+            <IconButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={saveNote}
+              disabled={disabled}
+              aria-label={noteLabel}
+              title={noteLabel}
+            >
+              <NoteIcon />
+            </IconButton>
+          )}
+          <IconButton
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={disabled}
+            aria-label={submitLabel}
+            title={submitLabel}
+          >
+            <CheckIcon />
+          </IconButton>
+        </Actions>
+      </Panel>
+    </Form>
   )
 }
 
-export default Callout
+export default ResponsePanel
 
 // Style Overrides
-const Anchor = styled.div`
-  position: relative;
-`
-
-const Popover = styled.form`
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 0.75rem);
-  z-index: 10;
-  width: min(22rem, calc(100vw - 2rem));
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surface};
-  box-shadow: ${({ theme }) => theme.shadows.card};
-
-  &::after {
-    content: '';
-    position: absolute;
-    right: 0.9rem;
-    bottom: -0.4rem;
-    width: 0.75rem;
-    height: 0.75rem;
-    background: ${({ theme }) => theme.colors.surface};
-    border-right: 1px solid ${({ theme }) => theme.colors.border};
-    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-    transform: rotate(45deg);
-  }
+const Form = styled.form`
+  flex-shrink: 0;
 `
 
 const ReplyBubble = styled(Bubble)`
