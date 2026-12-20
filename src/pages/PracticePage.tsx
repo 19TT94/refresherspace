@@ -8,6 +8,7 @@ import {
   BackLink,
   Button,
   Card,
+  DismissibleHint,
   EmptyState,
   FlipCard,
   Markdown,
@@ -22,7 +23,7 @@ import type { GradeResult } from '../agent/grade'
 
 // Utils
 import { latestVerdicts, recordAttempt } from '../lib/attempts'
-import { getCollection, getDeck, loadStore } from '../lib/store'
+import { getDeck, loadStore } from '../lib/store'
 
 // Types
 import type { AttemptSource, AttemptVerdict } from '../types/attempt'
@@ -83,7 +84,6 @@ const PracticePage = () => {
   const correctCount = Object.values(marks).filter((v) => v === 'pass').length
   const incorrectCount = Object.values(marks).filter((v) => v === 'fail').length
   const practicedCount = correctCount + incorrectCount
-  const collection = deck ? getCollection(store, deck.collectionId) : undefined
 
   const restart = useCallback(() => {
     if (!deck) return
@@ -241,9 +241,6 @@ const PracticePage = () => {
         <TitleRow>
           <div>
             <Brand>{deck.title || 'Untitled deck'}</Brand>
-            <Subtitle>
-              Practice · {collection?.name ?? 'Default'} · {total} cards
-            </Subtitle>
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={restart}>
             Shuffle & restart
@@ -293,7 +290,9 @@ const PracticePage = () => {
                   </>
                 )}
               </Progress>
-              <Hint>Space / Enter flips · ← → moves between cards</Hint>
+              <DismissibleHint id="practice-keys">
+                Space / Enter flips · ← → moves between cards
+              </DismissibleHint>
             </SessionBar>
 
             <FlipCard
@@ -427,12 +426,6 @@ const Brand = styled.h1`
   color: ${({ theme }) => theme.colors.text};
 `
 
-const Subtitle = styled.p`
-  margin: 0;
-  color: ${({ theme }) => theme.colors.muted};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-`
-
 const Session = styled(Card)`
   flex: 1;
   min-height: 0;
@@ -465,12 +458,6 @@ const Controls = styled.div`
   justify-content: center;
   gap: ${({ theme }) => theme.spacing[3]};
   flex-wrap: wrap;
-`
-
-const Hint = styled.p`
-  margin: 0;
-  font-size: ${({ theme }) => theme.fontSizes.sm};
-  color: ${({ theme }) => theme.colors.muted};
 `
 
 const FinishedPanel = styled.div`

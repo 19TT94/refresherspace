@@ -21,7 +21,6 @@ import {
 
 // Utils
 import { importDeckFromJson } from '../lib/deckJson'
-import { getCollection, loadStore } from '../lib/store'
 
 // Types
 import type { Flashcard } from '../types/deck'
@@ -93,7 +92,6 @@ const CardBuilderPage = () => {
     return <Navigate to="/" replace />
   }
 
-  const collection = getCollection(loadStore(), deck.collectionId)
   // Resolved index of the active card in the deck (used for navigation)
   const resolvedIndex =
     activeIndex >= 0
@@ -166,10 +164,6 @@ const CardBuilderPage = () => {
           <TitleRow>
             <div>
               <Brand>{deck.title || 'Untitled deck'}</Brand>
-              <Subtitle>
-                Collection: {collection?.name ?? 'Default'} · add cards and
-                export JSON
-              </Subtitle>
             </div>
             <HeaderActions>
               <Button
@@ -314,13 +308,6 @@ const Brand = styled.h1`
   font-weight: ${({ theme }) => theme.fontWeights.bold};
   letter-spacing: -0.03em;
   color: ${({ theme }) => theme.colors.text};
-`
-
-const Subtitle = styled.p`
-  margin: 0;
-  max-width: 36rem;
-  color: ${({ theme }) => theme.colors.muted};
-  font-size: ${({ theme }) => theme.fontSizes.sm};
 `
 
 const EditorSection = styled(Card)`
