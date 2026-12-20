@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   DismissibleHint,
+  FlipCard,
   IconButton,
   Markdown,
   Modal,
@@ -27,7 +28,7 @@ interface CardEditorProps {
   onNextCard: () => void
 }
 
-const ChevronUpIcon = () => (
+const PencilIcon = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width="16"
@@ -40,24 +41,8 @@ const ChevronUpIcon = () => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <path d="m18 15-6-6-6 6" />
-  </svg>
-)
-
-const ChevronDownIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m6 9 6 6 6-6" />
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
   </svg>
 )
 
@@ -93,12 +78,11 @@ const CardEditor = ({
   onNextCard,
 }: CardEditorProps) => {
   const [flipped, setFlipped] = useState(false)
-  const [frontMode, setFrontMode] = useState<FaceMode>(initialMode)
-  const [backMode, setBackMode] = useState<FaceMode>(initialMode)
+  const [mode, setMode] = useState<FaceMode>(initialMode)
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
   const sideLabel = flipped ? 'Back' : 'Front'
-  const activeMode = flipped ? backMode : frontMode
-  const setActiveMode = flipped ? setBackMode : setFrontMode
+  const editing = mode === 'edit'
+  const toggleFlip = () => setFlipped((value) => !value)
 
   const handleConfirmRemove = () => {
     setConfirmRemoveOpen(false)
@@ -115,25 +99,14 @@ const CardEditor = ({
         <Actions>
           <IconButton
             type="button"
-            variant="ghost"
+            variant={editing ? 'primary' : 'ghost'}
             size="sm"
-            onClick={onPreviousCard}
-            disabled={index === 0}
-            aria-label="Previous card"
-            title="Previous card"
+            onClick={() => setMode(editing ? 'preview' : 'edit')}
+            aria-pressed={editing}
+            aria-label="Edit"
+            title={editing ? 'Done editing' : 'Edit'}
           >
-            <ChevronUpIcon />
-          </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onNextCard}
-            disabled={index === total - 1}
-            aria-label="Next card"
-            title="Next card"
-          >
-            <ChevronDownIcon />
+            <PencilIcon />
           </IconButton>
           <IconButton
             type="button"
@@ -150,75 +123,69 @@ const CardEditor = ({
         </Actions>
       </Header>
 
-      <Scene>
-        <Flipper $flipped={flipped}>
-          <Face $side="front" aria-hidden={flipped}>
-            <FaceTitle>Front</FaceTitle>
-            {frontMode === 'edit' ? (
-              <FaceTextarea
-                aria-label={`Card ${index + 1} front markdown`}
-                placeholder="Prompt — Markdown supported"
-                value={card.front}
-                onChange={(event) => onChange({ front: event.target.value })}
-                tabIndex={flipped ? -1 : 0}
-              />
-            ) : (
-              <PreviewPane>
-                <Markdown emptyLabel="Front is empty">{card.front}</Markdown>
-              </PreviewPane>
-            )}
-          </Face>
-          <Face $side="back" aria-hidden={!flipped}>
-            <FaceTitle>Back</FaceTitle>
-            {backMode === 'edit' ? (
-              <FaceTextarea
-                aria-label={`Card ${index + 1} back markdown`}
-                placeholder="Answer — Markdown supported"
-                value={card.back}
-                onChange={(event) => onChange({ back: event.target.value })}
-                tabIndex={flipped ? 0 : -1}
-              />
-            ) : (
-              <PreviewPane>
-                <Markdown emptyLabel="Back is empty">{card.back}</Markdown>
-              </PreviewPane>
-            )}
-          </Face>
-        </Flipper>
-      </Scene>
+      <FlipCard
+        flipped={flipped}
+        onToggle={toggleFlip}
+        interactive={!editing}
+        front={
+          editing ? (
+            <FaceTextarea
+              aria-label={`Card ${index + 1} front markdown`}
+              placeholder="Prompt — Markdown supported"
+              value={card.front}
+              onChange={(event) => onChange({ front: event.target.value })}
+              tabIndex={flipped ? -1 : 0}
+            />
+          ) : (
+            <Markdown emptyLabel="Front is empty">{card.front}</Markdown>
+          )
+        }
+        back={
+          editing ? (
+            <FaceTextarea
+              aria-label={`Card ${index + 1} back markdown`}
+              placeholder="Answer — Markdown supported"
+              value={card.back}
+              onChange={(event) => onChange({ back: event.target.value })}
+              tabIndex={flipped ? 0 : -1}
+            />
+          ) : (
+            <Markdown emptyLabel="Back is empty">{card.back}</Markdown>
+          )
+        }
+      />
 
-      <Footer>
+      <Controls>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onPreviousCard}
+          disabled={index === 0}
+        >
+          Previous
+        </Button>
         <Button
           type="button"
           variant="secondary"
-          size="sm"
-          onClick={() => setFlipped((value) => !value)}
+          onClick={toggleFlip}
           aria-pressed={flipped}
         >
-          Flip to {flipped ? 'front' : 'back'}
+          Flip
         </Button>
-        <ModeToggle>
-          <Button
-            type="button"
-            variant={activeMode === 'edit' ? 'primary' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveMode('edit')}
-            aria-pressed={activeMode === 'edit'}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            variant={activeMode === 'preview' ? 'primary' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveMode('preview')}
-            aria-pressed={activeMode === 'preview'}
-          >
-            Preview
-          </Button>
-        </ModeToggle>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onNextCard}
+          disabled={index === total - 1}
+        >
+          Next
+        </Button>
+      </Controls>
+
+      <Footer>
         <DismissibleHint id="editor-markdown">
-          Markdown on edit · preview renders · JSON keeps plain text too.
+          Markdown supported when editing · JSON keeps plain text too.
         </DismissibleHint>
       </Footer>
 
@@ -323,59 +290,6 @@ const DangerButton = styled(Button)`
   }
 `
 
-const Scene = styled.div`
-  flex: 1;
-  min-height: 0;
-  perspective: 1200px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-`
-
-const Flipper = styled.div<{ $flipped: boolean }>`
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 16rem;
-  transform-style: preserve-3d;
-  transition: transform 0.55s ease;
-  transform: ${({ $flipped }) =>
-    $flipped ? 'rotateY(180deg)' : 'rotateY(0deg)'};
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-`
-
-const Face = styled.div<{ $side: 'front' | 'back' }>`
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[5]};
-  border-radius: ${({ theme }) => theme.radii.xl};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  background: linear-gradient(
-    160deg,
-    ${({ theme }) => theme.colors.surface} 0%,
-    ${({ theme }) => theme.colors.primarySoft} 140%
-  );
-  box-shadow: ${({ theme }) => theme.shadows.card};
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform: ${({ $side }) =>
-    $side === 'back' ? 'rotateY(180deg)' : 'rotateY(0deg)'};
-`
-
-const FaceTitle = styled.span`
-  font-size: ${({ theme }) => theme.fontSizes.xs};
-  font-weight: ${({ theme }) => theme.fontWeights.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.muted};
-`
-
 const FaceTextarea = styled.textarea`
   flex: 1;
   width: 100%;
@@ -403,21 +317,20 @@ const FaceTextarea = styled.textarea`
   }
 `
 
-const PreviewPane = styled.div`
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+const Controls = styled.div`
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing[3]};
+  flex-wrap: wrap;
 `
 
 const Footer = styled.div`
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: ${({ theme }) => theme.spacing[3]};
   flex-wrap: wrap;
-`
-
-const ModeToggle = styled.div`
-  display: inline-flex;
-  gap: ${({ theme }) => theme.spacing[1]};
 `

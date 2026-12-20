@@ -6,33 +6,51 @@ interface FlipCardProps {
   back: ReactNode
   flipped: boolean
   onToggle: () => void
+  /** When false the faces render without the click-to-flip button, so they can hold inputs. */
+  interactive?: boolean
 }
 
-export const FlipCard = ({ front, back, flipped, onToggle }: FlipCardProps) => (
-  <Scene>
-    <FlipButton
-      type="button"
-      onClick={onToggle}
-      aria-pressed={flipped}
-      aria-label={
-        flipped
-          ? 'Showing back. Click to show front'
-          : 'Showing front. Click to show back'
-      }
-    >
-      <Flipper $flipped={flipped}>
-        <Face $side="front" aria-hidden={flipped}>
-          <FaceTitle>Front</FaceTitle>
-          <FaceBody>{front}</FaceBody>
-        </Face>
-        <Face $side="back" aria-hidden={!flipped}>
-          <FaceTitle>Back</FaceTitle>
-          <FaceBody>{back}</FaceBody>
-        </Face>
-      </Flipper>
-    </FlipButton>
-  </Scene>
-)
+export const FlipCard = ({
+  front,
+  back,
+  flipped,
+  onToggle,
+  interactive = true,
+}: FlipCardProps) => {
+  const faces = (
+    <Flipper $flipped={flipped}>
+      <Face $side="front" aria-hidden={flipped}>
+        <FaceTitle>Front</FaceTitle>
+        <FaceBody>{front}</FaceBody>
+      </Face>
+      <Face $side="back" aria-hidden={!flipped}>
+        <FaceTitle>Back</FaceTitle>
+        <FaceBody>{back}</FaceBody>
+      </Face>
+    </Flipper>
+  )
+
+  return (
+    <Scene>
+      {interactive ? (
+        <FlipButton
+          type="button"
+          onClick={onToggle}
+          aria-pressed={flipped}
+          aria-label={
+            flipped
+              ? 'Showing back. Click to show front'
+              : 'Showing front. Click to show back'
+          }
+        >
+          {faces}
+        </FlipButton>
+      ) : (
+        <StaticFaces>{faces}</StaticFaces>
+      )}
+    </Scene>
+  )
+}
 
 const Scene = styled.div`
   flex: 1;
@@ -58,6 +76,14 @@ const FlipButton = styled.button`
     border-radius: ${({ theme }) => theme.radii.xl};
     box-shadow: ${({ theme }) => theme.shadows.focus};
   }
+`
+
+const StaticFaces = styled.div`
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
 `
 
 const Flipper = styled.div<{ $flipped: boolean }>`
