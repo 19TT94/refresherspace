@@ -404,7 +404,7 @@ describe('PracticePage grading', () => {
     expect(readLog()).toEqual([])
   })
 
-  it('never sends the card back to the model when asking a question', async () => {
+  it('sends the card back to the model as context when asking a question', async () => {
     mockModelReply('A hint.')
     renderPractice()
     await openResponsePanel()
@@ -416,7 +416,8 @@ describe('PracticePage grading', () => {
 
     const sent = vi.mocked(fetch).mock.calls[0][1]?.body as string
     expect(sent).toContain('Capital of France?')
-    expect(sent).not.toContain('Paris')
+    expect(sent).toContain('Paris')
+    expect(sent).toMatch(/never|do not reveal/i)
   })
 
   it('shows how many cards were marked at the end of a session', async () => {
