@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
@@ -8,6 +8,7 @@ import PracticePage from '../PracticePage'
 import { theme } from '../../styles/theme'
 import { DICTATION_NOTICE_KEY } from '../../hooks/useSpeechRecognition'
 import { ATTEMPT_LOG_KEY } from '../../types/attempt'
+import { NOTE_LOG_KEY } from '../../types/note'
 import { STORAGE_KEY } from '../../types/deck'
 
 const seedDeck = () => {
@@ -546,5 +547,82 @@ describe('PracticePage grading', () => {
     unmount()
     renderPractice()
     expect(screen.queryByText(/Space \/ Enter flips/)).toBeNull()
+  })
+})
+
+const readNotes = () =>
+  JSON.parse(localStorage.getItem(NOTE_LOG_KEY) ?? '[]') as unknown[]
+
+const savedNote = (
+  id: string,
+  cardId: string,
+  status: 'open' | 'done',
+  deckId = 'deck-1',
+) => ({
+  id,
+  deckId,
+  cardId,
+  at: '2026-01-02T00:00:00.000Z',
+  text: `Note ${id}`,
+  status,
+})
+
+const saveNote = async (text: string) => {
+  await openResponsePanel()
+  await userEvent.type(screen.getByLabelText('Your answer'), text)
+  await userEvent.click(screen.getByRole('button', { name: 'Save as note' }))
+}
+
+describe('PracticePage notes', () => {
+  beforeEach(seedDeck)
+
+  it('stores a saved note in the notes log against the current card', async () => {
+    renderPractice()
+    await saveNote('Add an example')
+
+    expect(readNotes()).toMatchObject([
+      {
+        deckId: 'deck-1',
+        cardId: 'card-1',
+        text: 'Add an example',
+        status: 'open',
+      },
+    ])
+  })
+
+  it('confirms a saved note, then closes the callout', async () => {
+    renderPractice()
+    await saveNote('Add an example')
+
+    expect(await screen.findByText('Note saved')).toBeInTheDocument()
+    await waitFor(
+      () => expect(screen.queryByLabelText('Your answer')).toBeNull(),
+      { timeout: 2500 },
+    )
+  })
+
+  it('counts only the open notes of this deck on the card', () => {
+    localStorage.setItem(
+      NOTE_LOG_KEY,
+      JSON.stringify([
+        savedNote('n1', 'card-1', 'open'),
+        savedNote('n2', 'card-1', 'open'),
+        savedNote('n3', 'card-1', 'done'),
+        savedNote('n4', 'card-1', 'open', 'deck-2'),
+      ]),
+    )
+    renderPractice()
+
+    expect(screen.getByTitle('2 open notes on this card')).toHaveTextContent(
+      '2',
+    )
+  })
+
+  it('leaves the deck store untouched when a note is saved', async () => {
+    const before = localStorage.getItem(STORAGE_KEY)
+    renderPractice()
+    await saveNote('Add an example')
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before)
   })
 })
