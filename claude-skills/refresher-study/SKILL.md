@@ -2,7 +2,8 @@
 name: refresher-study
 description: >-
   Runs a Refresher Space study session inside Claude: builds one offline HTML
-  study page from a deck export JSON, then acts as the grader while the user
+  study page from a deck export JSON (a local file in Claude Code, an artifact in
+  regular chat), then acts as the grader while the user
   answers aloud or in text, and fixes cards in place when the user agrees. Use when
   the user says "study", "quiz me on my deck", or attaches or pastes a
   Refresher Space deck JSON (version 1 export) to practice or fix cards.
@@ -31,19 +32,27 @@ opens on its back so the answer and verdict are visible.
    "answer": "what the user said", "feedback": "your one sentence" }],
    "current": <card number to show, 1-based> }`.
 3. Build or rebuild the page whenever you want the user to see something new
-   (first card, an applied edit, new grades). No server, no network:
+   (first card, an applied edit, new grades). No server, no network. It needs
+   Node; check with `node --version`.
 
    ```bash
-   node <skill-dir>/build.mjs deck.json refresher-study.html [session.json]
+   node <skill-dir>/build.mjs deck.json refresher-study.html session.json [--reload]
    ```
 
    It refuses a deck where any card lacks an `id`. Tell the user and stop; do
    not invent ids, because the app would then lose that card's progress.
-4. Tell the user to open `refresher-study.html` once. The page reloads itself
-   every few seconds, so after each rebuild it moves to `current` by itself
-   (set `current` whenever you move to another card, or you will leave them on
-   the old one). Edits show with an "Edited" badge and grades show under the
-   card.
+4. Show it, depending on where you are running:
+   - **Claude Code (files on the user's machine):** build with `--reload`. Tell
+     the user to open `refresher-study.html` once. It reloads itself every few
+     seconds, so after each rebuild it moves to `current` by itself (set
+     `current` whenever you move to another card, or you will leave them on the
+     old one).
+   - **Regular chat (a sandbox, no access to the user's disk):** build without
+     `--reload`, then present the HTML as an artifact and republish the same
+     artifact after each step (new card, edit, grade) so the user sees the
+     update. If you cannot run Node, tell the user and write the HTML yourself
+     from `template.html`, filling in the deck JSON and rendering the Markdown.
+   Edits show with an "Edited" badge and grades show under the card.
 
 ## 2. Grade as you go
 
@@ -85,6 +94,10 @@ notes. Then carry on with the card.
    node <skill-dir>/export.mjs deck.json session.json deck-session.json
    ```
 
+   In regular chat, give the user that file to download. Without Node, write
+   the same JSON yourself: the deck with edits applied, plus
+   `"session": { "grades": [...] }`; never change card ids.
+
    It is a normal deck export with edits applied plus a `session` block
    (each answer and verdict by card id). Card ids are unchanged.
 3. Say what is not automatic: the app's Import JSON **replaces** the open deck's
@@ -96,7 +109,7 @@ notes. Then carry on with the card.
 
 ## Files
 
-- `build.mjs`: `node build.mjs deck.json out.html [session.json]`
+- `build.mjs`: `node build.mjs deck.json out.html [session.json] [--reload]`
 - `export.mjs`: `node export.mjs deck.json session.json out.json`
 - `template.html`: the page (inline CSS and JS, no external assets)
 - `lib/session.js`: edit/export logic (tested); `lib/markdown.bundle.mjs`: the app's Markdown pipeline, prebundled (rebuild with `node tools/bundle-markdown.mjs` from the repo root)

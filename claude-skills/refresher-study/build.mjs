@@ -1,4 +1,4 @@
-// Usage: node build.mjs deck.json out.html [session.json]
+// Usage: node build.mjs deck.json out.html [session.json] [--reload]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,8 +22,10 @@ const escapeForScript = (json) =>
  * cards and shown as badges; the page itself never records anything.
  * @param {string} rawDeck
  * @param {Parameters<typeof buildExport>[1] & { current?: number }} [session]
+ * @param {{ reload?: boolean }} [options] reload: the page reloads itself every
+ *   few seconds (local file in Claude Code); leave off inside an artifact
  */
-export const buildPage = (rawDeck, session = {}) => {
+export const buildPage = (rawDeck, session = {}, { reload = false } = {}) => {
   const exported = buildExport(JSON.parse(rawDeck), session) // refuses missing ids
   const html = Object.fromEntries(
     exported.deck.cards.map((/** @type {{id: string, front: string, back: string}} */ card) => [
@@ -37,6 +39,7 @@ export const buildPage = (rawDeck, session = {}) => {
     edited: Object.keys(session.edits ?? {}),
     current: session.current ?? null,
     rev: Date.now(),
+    reload,
   })
 }
 
@@ -52,14 +55,16 @@ const renderTemplate = (deck) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [input, output, sessionPath] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const reload = args.includes('--reload')
+  const [input, output, sessionPath] = args.filter((arg) => arg !== '--reload')
   if (!input || !output) {
-    console.error('Usage: node build.mjs deck.json out.html [session.json]')
+    console.error('Usage: node build.mjs deck.json out.html [session.json] [--reload]')
     process.exit(1)
   }
   try {
     const session = sessionPath ? JSON.parse(readFileSync(sessionPath, 'utf8')) : {}
-    writeFileSync(output, buildPage(readFileSync(input, 'utf8'), session))
+    writeFileSync(output, buildPage(readFileSync(input, 'utf8'), session, { reload }))
     console.log(`Wrote ${output}`)
   } catch (error) {
     console.error(`Could not build: ${error instanceof Error ? error.message : error}`)

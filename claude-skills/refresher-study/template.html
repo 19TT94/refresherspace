@@ -103,7 +103,8 @@
   }
   // Claude drives: each rebuild (new rev) moves to session.current, or the first
   // ungraded card. Manual flips and arrow moves survive the auto-reload below.
-  function save() { sessionStorage.setItem('refresher-study', JSON.stringify({ rev: data.rev, index: index, flipped: flipped })); }
+  // Storage can be blocked (sandboxed artifact frames); the page still works without it.
+  function save() { try { sessionStorage.setItem('refresher-study', JSON.stringify({ rev: data.rev, index: index, flipped: flipped })); } catch (e) {} }
   function open(n) {
     index = n >= 0 && n < cards.length ? n : 0;
     flipped = !!latestGrade(cards[index].id);
@@ -179,8 +180,8 @@
   });
 
   if (!cards.length) { root.textContent = 'This deck has no cards.'; } else { start(); draw(); }
-  // Claude rebuilds this file as the session moves on; reload to pick it up.
-  setTimeout(function () { location.reload(); }, 2500);
+  // Local file in Claude Code: Claude rebuilds it as the session moves on.
+  if (data.reload) setTimeout(function () { location.reload(); }, 2500);
 })();
 </script>
 </body>
