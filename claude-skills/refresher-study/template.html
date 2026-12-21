@@ -69,6 +69,9 @@
   .notes { margin:0; padding-left:1.2rem; font-size:.875rem; }
   .none { font-size:.875rem; color:var(--muted); }
   .status { text-align:center; font-size:.75rem; color:var(--muted); }
+  .finish { align-self:center; border:0; border-radius:.5rem; padding:.6rem 1.25rem; font:inherit; font-weight:600; color:#fff; background:var(--primary); cursor:pointer; }
+  .finish:hover { filter:brightness(.92); }
+  .finish:focus-visible { outline:none; box-shadow:0 0 0 2px var(--soft), 0 0 0 4px var(--primary); }
 </style>
 </head>
 <body>
@@ -98,6 +101,23 @@
     var found = null;
     session.grades.forEach(function (g) { if (g.cardId === id) found = g; });
     return found;
+  }
+  // Accuracy counts each card's first attempt, so a retry after an edit does not hide a miss.
+  function stats() {
+    var first = {};
+    session.grades.forEach(function (g) { if (!(g.cardId in first)) first[g.cardId] = g.verdict; });
+    var ids = Object.keys(first);
+    var passed = ids.filter(function (id) { return first[id] === 'pass'; }).length;
+    return { graded: ids.length, passed: passed };
+  }
+  var downloaded = null;
+  function download() {
+    var name = (data.deck.title || 'deck').replace(/[^\w.-]+/g, '-') + '-session.json';
+    var out = { version: data.version, deck: data.deck, session: { grades: session.grades } };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    downloaded = name; draw();
   }
   function body(html, emptyLabel) {
     return html ? '<div class="md">' + html + '</div>' : '<p class="empty">' + emptyLabel + '</p>';
@@ -132,7 +152,7 @@
     var progress = el('p', 'progress'); progress.textContent = 'Card ' + (index + 1) + ' of ' + cards.length;
     left.appendChild(progress);
     bar.appendChild(left);
-    bar.appendChild(el('span', 'hint', 'Click the card to flip · ← → move'));
+    bar.appendChild(el('span', 'hint', 'Space flips the card · ← → move'));
     root.appendChild(bar);
 
     var wrap = el('div', 'card-wrap');
@@ -151,7 +171,6 @@
     back.appendChild(el('span', 'face-title', 'Back'));
     back.appendChild(el('div', 'face-body', body(rendered.back, 'Back is empty')));
     flipper.appendChild(front); flipper.appendChild(back);
-    flipper.onclick = function () { flipped = !flipped; draw(); };
     scene.appendChild(flipper); wrap.appendChild(scene); root.appendChild(wrap);
 
     var grade = latestGrade(card.id);
@@ -171,15 +190,25 @@
       }
       root.appendChild(panel);
     }
-    var graded = session.grades.length;
+    var st = stats();
+    if (st.graded === cards.length) {
+      var finish = el('button', 'finish', downloaded ? 'Download again' : 'Finish and download');
+      finish.type = 'button'; finish.onclick = download;
+      root.appendChild(finish);
+    }
     var time = new Date(data.rev).toLocaleTimeString();
-    root.appendChild(el('div', 'status', 'Page updated ' + time + ' · ' + graded + ' of ' + cards.length + ' graded' + (grade ? '' : ' · waiting for your answer')));
+    var line = 'Page updated ' + time + ' · ' + st.graded + ' of ' + cards.length + ' graded';
+    if (st.graded) line += ' · ' + Math.round(100 * st.passed / st.graded) + '% right first try (' + st.passed + ' of ' + st.graded + ')';
+    if (!grade) line += ' · waiting for your answer';
+    if (downloaded) line += ' · Session complete, downloaded ' + downloaded;
+    root.appendChild(el('div', 'status', line));
     save();
     flipper.focus({ preventScroll: true });
   }
 
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowRight' && index < cards.length - 1) { open(index + 1); draw(); }
+    if (event.key === ' ') { event.preventDefault(); flipped = !flipped; draw(); }
+    else if (event.key === 'ArrowRight' && index < cards.length - 1) { open(index + 1); draw(); }
     else if (event.key === 'ArrowLeft' && index > 0) { open(index - 1); draw(); }
   });
 

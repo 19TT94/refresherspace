@@ -19,8 +19,9 @@ cards and shows grades and edits. You are the grader and the one who drives it.
 You drive the session from chat. The page is a display-only version of the app's
 practice mode: same flip card, theme and Markdown rendering (raw HTML in a card
 shows as text, as in the app), and the same "Agent check" panel showing the
-user's answer, your verdict and feedback. It has no inputs or buttons. Click or
-Space flips, arrow keys move, `#N` in the address opens card N. A graded card
+user's answer, your verdict and feedback. It has no inputs. Its only button is
+**Finish and download**, which appears once every card is graded. Space
+flips, arrow keys move, `#N` in the address opens card N. A graded card
 opens on its back so the answer and verdict are visible.
 
 1. Get the deck JSON: a pasted or attached Refresher Space export (View JSON /
@@ -56,27 +57,33 @@ opens on its back so the answer and verdict are visible.
 
 ## 2. Grade as you go
 
-**Record before you speak.** The page shows only what you write into
-`session.json` and rebuild or republish. It cannot grade or reveal the back on
-its own, and a verdict said aloud never reaches it. So for every answer, in the
-same turn and before you give the verdict: write the grade (and any confirmed
-edit) to `session.json`, rebuild/republish the page, then say the verdict. If
-you are in a voice or hands-free mode and cannot run commands in that turn, say
-so and do not move on until the page has been updated. The footer on the page
-("Page updated 10:32:05 · 1 of 5 graded · waiting for your answer") tells the
-user whether it has caught up with you.
+The page shows only what you write into `session.json` and rebuild or
+republish; it cannot grade or advance on its own, and the user may be listening
+only, not looking at it. Each card takes **two turns**, and you never combine
+them, because the user must see the graded card before it goes away.
 
-**Advance before you ask.** Grading a card is two writes, not one: record the
-grade, and set `current` to the next card (the next ungraded one), in the same
-`session.json` update and the same rebuild/republish. Only after the page shows
-the next card do you speak.
+**Turn A: the user answers.** Do all of these before you say anything:
 
-**Say it aloud; don't assume they can see the page.** The user may be listening
-only. After each answer, say the verdict and your one-sentence feedback, then
-read the card's back aloud (a short spoken version if it is long or has code),
-and only then read the next card's front as the question. Never ask a question
-whose card the page is not showing. After the last card there is
-no next one: leave `current` on it and move to the end of session.
+1. Grade the answer with the rubric below.
+2. Write the grade (answer, verdict, one-sentence feedback) and any confirmed
+   edit to `session.json`. Leave `current` on this card.
+3. Rebuild or republish, so the page shows this card flipped to its back with
+   the grade under it.
+
+Then say the **verdict** (pass or fail), your **one-sentence feedback**, and
+**read the card's back aloud** in full (a short spoken version if it is long or
+has code), even on a pass. Then stop and ask if they are ready for the next
+card. Do not read the next question in this turn.
+
+**Turn B: the user says "next".** Set `current` to the next ungraded card,
+rebuild or republish, and only once the page shows it read its front as the
+question. Never ask about a card the page is not showing. After the last card,
+go to the end of session instead.
+
+If you cannot run commands in a turn (some voice modes), say so and do not move
+on until the page has been updated. The footer on the page ("Page updated
+10:32:05 · 1 of 5 graded · waiting for your answer") tells the user whether it
+has caught up with you.
 
 The user works through the cards on the page and answers to you, aloud or in
 text. For each answer, grade it with this rubric (the same one the app's
@@ -99,7 +106,16 @@ overrule you).
 - Verdicts are only **pass** or **fail**, never "partial". For a close call, pick
   one by the rubric, say why in the feedback sentence, and let the user overrule.
 - If the user disagrees with a verdict, their call stands.
+- If a card is answered again (for example after an edit), add a new grade for it;
+  never delete or overwrite the earlier one. The page's accuracy counts each
+  card's first attempt, so a retry does not hide a miss.
 - To edit a card, agree the new front/back in chat, then put it in `session.json` `edits` and rebuild.
+
+**Keep talk minimal.** While you work (writing, rebuilding, waiting for the
+page) say as little as possible: at most one short line such as "Grading." or
+"Moving to card 2.", with no filler, no narration of what you are about to do,
+and no commentary while the user waits. Say nothing more until the page is
+ready, then speak the verdict, back or question.
 
 ## 3. Fix cards in place
 
@@ -112,7 +128,8 @@ notes. Then carry on with the card.
 ## 4. End of session
 
 1. List the cards you edited (card id, new front's first line) and the grades.
-2. Write the export and give the user the file:
+2. Tell the user the page now has a **Finish and download** button that saves
+   the export (deck with edits plus grades). Claude Code can also write it:
 
    ```bash
    node <skill-dir>/export.mjs deck.json session.json deck-session.json
