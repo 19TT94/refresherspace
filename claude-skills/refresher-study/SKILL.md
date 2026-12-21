@@ -66,6 +66,13 @@ so and do not move on until the page has been updated. The footer on the page
 ("Page updated 10:32:05 · 1 of 5 graded · waiting for your answer") tells the
 user whether it has caught up with you.
 
+**Advance before you ask.** Grading a card is two writes, not one: record the
+grade, and set `current` to the next card (the next ungraded one), in the same
+`session.json` update and the same rebuild/republish. Only after the page shows
+the next card do you say the verdict and read the next question aloud. Never
+ask a question whose card the page is not showing. After the last card there is
+no next one: leave `current` on it and move to the end of session.
+
 The user works through the cards on the page and answers to you, aloud or in
 text. For each answer, grade it with this rubric (the same one the app's
 grader uses, in `src/agent/grade.ts`):
