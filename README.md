@@ -47,6 +47,16 @@ npm run agent:claude   # alongside npm run dev
 - It defaults to Sonnet. To use another model: `CLAUDE_MODEL=haiku npm run agent:claude`.
 - It is for your own machine only, not for serving other people.
 
+## Deploying (Netlify)
+
+`netlify.toml` holds the build settings (`npm run build`, publish `dist`, Node 22) and the single-page-app fallback, so deep links such as `/decks/<id>/practice` load on reload.
+
+1. In Netlify, choose **Add new site → Import an existing project** and pick this GitHub repo.
+2. Accept the detected settings (they come from `netlify.toml`) and deploy.
+3. Every pull request then gets a deploy preview.
+
+No environment variables are needed yet. Decks, practice results and notes still live in each browser's localStorage, so a deployed copy starts empty.
+
 ## Scripts
 
 | Command                | Description                         |
