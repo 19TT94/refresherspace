@@ -60,7 +60,7 @@ const setup = (initialUser: AuthUser | null) => {
   }
   const auth: AuthService = {
     getUser: async () => current,
-    signInWithEmail: vi.fn(async () => {}),
+    signInWithPassword: vi.fn(async () => {}),
     signOut: vi.fn(async () => change(null)),
     onChange: (listener) => {
       listeners.add(listener)
@@ -141,7 +141,7 @@ describe('signing in switches the storage backend', () => {
 })
 
 describe('sign-in form', () => {
-  it('sends a sign-in link to the entered email and says to check the inbox', async () => {
+  it('signs in with the entered email and password', async () => {
     const { auth, backend } = setup(null)
     renderApp(backend)
 
@@ -149,32 +149,32 @@ describe('sign-in form', () => {
       await screen.findByRole('button', { name: 'Sign in' }),
     )
     await userEvent.type(screen.getByLabelText('Email'), 'me@example.com')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Send sign-in link' }),
-    )
+    await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(auth.signInWithEmail).toHaveBeenCalledWith('me@example.com')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Check your email',
+    expect(auth.signInWithPassword).toHaveBeenCalledWith(
+      'me@example.com',
+      'correct horse',
     )
   })
 
-  it('shows a readable message when the link cannot be sent', async () => {
+  it('shows a readable message when the credentials are rejected', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { auth, backend } = setup(null)
-    vi.mocked(auth.signInWithEmail).mockRejectedValue(new Error('rate limited'))
+    vi.mocked(auth.signInWithPassword).mockRejectedValue(
+      new Error('Invalid login credentials'),
+    )
     renderApp(backend)
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Sign in' }),
     )
     await userEvent.type(screen.getByLabelText('Email'), 'me@example.com')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Send sign-in link' }),
-    )
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not send the sign-in link.',
+      'Could not sign in. Check your email and password.',
     )
   })
 
