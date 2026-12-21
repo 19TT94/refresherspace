@@ -7,13 +7,14 @@ import { useAuth } from '../hooks/useAuth'
 // Components
 import { Button, Input, StatusMessage } from './ui'
 
-type Step = 'closed' | 'form' | 'sent'
+type Step = 'closed' | 'form'
 
 const AccountMenu = () => {
   const { available, user, signIn, signOut } = useAuth()
   const [step, setStep] = useState<Step>('closed')
   const [email, setEmail] = useState('')
-  const [sending, setSending] = useState(false)
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [failed, setFailed] = useState(false)
 
   if (!available) return null
@@ -39,27 +40,24 @@ const AccountMenu = () => {
     )
   }
 
-  const send = async (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
-    setSending(true)
+    setSubmitting(true)
     setFailed(false)
     try {
-      await signIn(email.trim())
-      setStep('sent')
+      await signIn(email.trim(), password)
+      setPassword('')
+      setStep('closed')
     } catch (error) {
       console.error(error)
       setFailed(true)
     } finally {
-      setSending(false)
+      setSubmitting(false)
     }
   }
 
-  if (step === 'sent') {
-    return <StatusMessage>Check your email for the sign-in link.</StatusMessage>
-  }
-
   return (
-    <Form onSubmit={send}>
+    <Form onSubmit={submit}>
       <Input
         label="Email"
         type="email"
@@ -67,13 +65,20 @@ const AccountMenu = () => {
         onChange={(event) => setEmail(event.target.value)}
         required
       />
+      <Input
+        label="Password"
+        type="password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+      />
       {failed && (
         <StatusMessage $tone="danger">
-          Could not send the sign-in link.
+          Could not sign in. Check your email and password.
         </StatusMessage>
       )}
-      <Button type="submit" variant="primary" size="sm" disabled={sending}>
-        Send sign-in link
+      <Button type="submit" variant="primary" size="sm" disabled={submitting}>
+        Sign in
       </Button>
     </Form>
   )

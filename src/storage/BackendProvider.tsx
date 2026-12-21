@@ -55,7 +55,8 @@ export const BackendProvider = ({
     () => ({
       available: Boolean(backend),
       user: user ?? null,
-      signIn: async (email) => backend?.auth.signInWithEmail(email),
+      signIn: async (email, password) =>
+        backend?.auth.signInWithPassword(email, password),
       signOut: async () => backend?.auth.signOut(),
     }),
     [backend, user],

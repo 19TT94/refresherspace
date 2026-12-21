@@ -59,15 +59,15 @@ No environment variables are needed yet. Decks, practice results and notes still
 
 ## Supabase (hosted storage, in progress)
 
-The hosted tables live in `supabase/migrations/`. With the two variables below set, the app shows a **Sign in** button (emailed magic link). Signed in, decks, practice results and notes are saved to your account and follow you across machines; signed out, or with the variables unset, the app uses browser storage as before. Existing local data is not uploaded yet.
+The hosted tables live in `supabase/migrations/`. With the two variables below set, the app shows a **Sign in** button (email and password). Signed in, decks, practice results and notes are saved to your account and follow you across machines; signed out, or with the variables unset, the app uses browser storage as before. Existing local data is not uploaded yet.
 
 Tables: `collections`, `decks` (cards stored as JSON), `attempts` and `notes`. Every row has a `user_id`, and row-level security lets a signed-in user reach only their own rows. A signed-out request reaches none. Primary keys include `user_id`, so two people can hold the same imported deck id.
 
 One-time setup (in the Supabase dashboard):
 
 1. Create a project and note the Project URL and the anon (publishable) key.
-2. **Authentication → Providers**: keep Email on (magic link is the simplest).
-3. **Authentication → URL Configuration**: set the Site URL to your Netlify URL and add it and `http://localhost:5173` under Redirect URLs.
+2. **Authentication → Users → Add user → Create new user**: enter your email and a password, and tick Auto Confirm User.
+3. **Authentication → Sign In / Providers**: keep Email on and turn off **Allow new users to sign up**, so only users you create can sign in.
 4. Apply the schema: paste `supabase/migrations/20261220000000_initial_schema.sql` into the SQL editor, or run `supabase link --project-ref <ref>` then `supabase db push`.
 
 Connect the app with two variables (Project Settings → API): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Put them in `.env.local` for local development and in Netlify under Site configuration → Environment variables, then redeploy.

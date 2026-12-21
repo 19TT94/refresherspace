@@ -11,11 +11,8 @@ export const createSupabaseAuth = (client: SupabaseClient): AuthService => ({
     if (error) throw error
     return toUser(data.session?.user)
   },
-  signInWithEmail: async (email) => {
-    const { error } = await client.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin },
-    })
+  signInWithPassword: async (email, password) => {
+    const { error } = await client.auth.signInWithPassword({ email, password })
     if (error) throw error
   },
   signOut: async () => {

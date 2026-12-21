@@ -7,8 +7,8 @@ export interface AuthUser {
 // never on a particular backend; a backend implements it.
 export interface AuthService {
   getUser: () => Promise<AuthUser | null>
-  /** Emails a one-time sign-in link; rejects with an Error if it cannot. */
-  signInWithEmail: (email: string) => Promise<void>
+  /** Rejects with an Error if the credentials are not accepted. */
+  signInWithPassword: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   /** Calls `listener` when the signed-in user changes; returns an unsubscribe. */
   onChange: (listener: (user: AuthUser | null) => void) => () => void
