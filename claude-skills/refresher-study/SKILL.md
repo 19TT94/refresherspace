@@ -69,8 +69,13 @@ user whether it has caught up with you.
 **Advance before you ask.** Grading a card is two writes, not one: record the
 grade, and set `current` to the next card (the next ungraded one), in the same
 `session.json` update and the same rebuild/republish. Only after the page shows
-the next card do you say the verdict and read the next question aloud. Never
-ask a question whose card the page is not showing. After the last card there is
+the next card do you speak.
+
+**Say it aloud; don't assume they can see the page.** The user may be listening
+only. After each answer, say the verdict and your one-sentence feedback, then
+read the card's back aloud (a short spoken version if it is long or has code),
+and only then read the next card's front as the question. Never ask a question
+whose card the page is not showing. After the last card there is
 no next one: leave `current` on it and move to the end of session.
 
 The user works through the cards on the page and answers to you, aloud or in
