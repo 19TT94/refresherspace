@@ -18,4 +18,14 @@ describe('storage boundary', () => {
 
     expect(offenders).toEqual([])
   })
+
+  it('keeps Supabase imports inside src/storage/supabase', () => {
+    const offenders = Object.entries(sources)
+      .filter(([path]) => !path.startsWith('/src/storage/supabase/'))
+      .filter(([path]) => !path.includes('__tests__'))
+      .filter(([, source]) => /from\s+['"]@supabase\//.test(source))
+      .map(([path]) => path)
+
+    expect(offenders).toEqual([])
+  })
 })

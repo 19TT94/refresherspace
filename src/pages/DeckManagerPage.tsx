@@ -7,6 +7,7 @@ import { useAsyncData } from '../hooks/useAsyncData'
 import { useStorage } from '../hooks/useStorage'
 
 // Components
+import AccountMenu from '../components/AccountMenu'
 import {
   Button,
   Card,
@@ -76,6 +77,7 @@ const DeckManagerPage = () => {
   return (
     <Page>
       <Brand>RefresherSpace</Brand>
+      <AccountMenu />
 
       <Section as="form" onSubmit={handleCreate}>
         <FormStack>
