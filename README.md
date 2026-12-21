@@ -57,6 +57,27 @@ npm run agent:claude   # alongside npm run dev
 
 No environment variables are needed yet. Decks, practice results and notes still live in each browser's localStorage, so a deployed copy starts empty.
 
+## Supabase (hosted storage, in progress)
+
+The hosted tables live in `supabase/migrations/`. Nothing in the app reads them yet; a Supabase adapter and sign-in come in a later change.
+
+Tables: `collections`, `decks` (cards stored as JSON), `attempts` and `notes`. Every row has a `user_id`, and row-level security lets a signed-in user reach only their own rows. A signed-out request reaches none. Primary keys include `user_id`, so two people can hold the same imported deck id.
+
+One-time setup (in the Supabase dashboard):
+
+1. Create a project and note the Project URL and the anon (publishable) key.
+2. **Authentication → Providers**: keep Email on (magic link is the simplest).
+3. **Authentication → URL Configuration**: set the Site URL to your Netlify URL and add it and `http://localhost:5173` under Redirect URLs.
+4. Apply the schema: paste `supabase/migrations/20261220000000_initial_schema.sql` into the SQL editor, or run `supabase link --project-ref <ref>` then `supabase db push`.
+
+Never put the service-role key in the app or in a `VITE_` variable. Only the anon key belongs in the browser, and it is safe only because of the row-level security above.
+
+To re-check the security rules against a scratch database that already has the migration applied (for example `supabase start` then `supabase db reset`):
+
+```bash
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql   # prints "RLS checks passed"
+```
+
 ## Scripts
 
 | Command                | Description                         |
