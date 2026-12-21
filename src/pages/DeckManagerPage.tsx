@@ -2,8 +2,9 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import styled from 'styled-components'
 
-// Utils
-import { createDeck, getCollection, loadStore } from '../lib/store'
+// Hooks
+import { useAsyncData } from '../hooks/useAsyncData'
+import { useStorage } from '../hooks/useStorage'
 
 // Components
 import {
@@ -13,36 +14,63 @@ import {
   Help,
   Input,
   SearchSelect,
+  StatusMessage,
 } from '../components/ui'
 
 const DeckManagerPage = () => {
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [collectionQuery, setCollectionQuery] = useState('')
-  const [store, setStore] = useState(() => loadStore())
+  const [createFailed, setCreateFailed] = useState(false)
+  const storage = useStorage()
+  const { data, loading, failed } = useAsyncData(async () => {
+    const [decks, collections] = await Promise.all([
+      storage.listDecks(),
+      storage.listCollections(),
+    ])
+    return { decks, collections }
+  }, 'decks')
+  const decks = data?.decks ?? []
+  const collections = useMemo(() => data?.collections ?? [], [data])
 
   const collectionOptions = useMemo(
     () =>
-      store.collections.map((collection) => ({
+      collections.map((collection) => ({
         value: collection.id,
         label: collection.name,
       })),
-    [store.collections],
+    [collections],
   )
 
-  const handleCreate = (event: FormEvent) => {
+  const handleCreate = async (event: FormEvent) => {
     event.preventDefault()
     if (!title.trim()) return
 
-    const { store: nextStore, deck } = createDeck(
-      loadStore(),
-      title,
-      collectionQuery,
+    try {
+      const deck = await storage.createDeck(title, collectionQuery)
+      setCreateFailed(false)
+      setTitle('')
+      setCollectionQuery('')
+      navigate(`/decks/${deck.id}`)
+    } catch (error) {
+      console.error(error)
+      setCreateFailed(true)
+    }
+  }
+
+  if (loading || failed) {
+    return (
+      <Page>
+        <Brand>RefresherSpace</Brand>
+        {failed ? (
+          <StatusMessage $tone="danger">
+            Could not load your decks.
+          </StatusMessage>
+        ) : (
+          <StatusMessage>Loading…</StatusMessage>
+        )}
+      </Page>
     )
-    setStore(nextStore)
-    setTitle('')
-    setCollectionQuery('')
-    navigate(`/decks/${deck.id}`)
   }
 
   return (
@@ -73,18 +101,25 @@ const DeckManagerPage = () => {
               emptyMessage="No collections yet"
             />
           </FormRow>
+          {createFailed && (
+            <StatusMessage $tone="danger">
+              Could not save your changes.
+            </StatusMessage>
+          )}
           <Button type="submit" variant="primary" disabled={!title.trim()}>
             Create deck
           </Button>
         </FormStack>
       </Section>
 
-      {store.decks.length > 0 && (
+      {decks.length > 0 && (
         <Section>
           <CardTitle>Your decks</CardTitle>
           <DeckList>
-            {store.decks.map((deck) => {
-              const collection = getCollection(store, deck.collectionId)
+            {decks.map((deck) => {
+              const collection = collections.find(
+                (item) => item.id === deck.collectionId,
+              )
               return (
                 <DeckRow key={deck.id}>
                   <DeckLink to={`/decks/${deck.id}`}>

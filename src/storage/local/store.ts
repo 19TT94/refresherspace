@@ -4,24 +4,10 @@ import type {
   Deck,
   DeckExport,
   Flashcard,
-} from '../types/deck'
-import { DEFAULT_COLLECTION_NAME, STORAGE_KEY } from '../types/deck'
-import { withPlainFields } from './markdown'
-
-export const createId = (): string => {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID()
-  }
-
-  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-}
-
-export const createEmptyCard = (): Flashcard =>
-  withPlainFields({
-    id: createId(),
-    front: '',
-    back: '',
-  })
+} from '../../types/deck'
+import { DEFAULT_COLLECTION_NAME, STORAGE_KEY } from '../../types/deck'
+import { createEmptyCard, createId } from '../../lib/cards'
+import { withPlainFields } from '../../lib/markdown'
 
 const createDefaultCollection = (): Collection => ({
   id: createId(),
@@ -234,51 +220,6 @@ export const updateDeck = (
   }
   saveStore(nextStore)
   return nextStore
-}
-
-/** Import a deck export. Same id replaces; collection resolved by name. */
-export const importDeck = (
-  store: AppStore,
-  deckExport: DeckExport,
-): { store: AppStore; deck: Deck } => {
-  const collectionName = deckExport.deck.collectionName?.trim() ?? ''
-  const { store: withCollection, collection } = resolveCollection(
-    store,
-    collectionName,
-  )
-
-  const cards =
-    deckExport.deck.cards.length > 0
-      ? deckExport.deck.cards.map((card) => withPlainFields(card))
-      : [createEmptyCard()]
-
-  const deck: Deck = {
-    id: deckExport.deck.id || createId(),
-    title: deckExport.deck.title,
-    description: deckExport.deck.description ?? '',
-    collectionId: collection.id,
-    cards,
-    updatedAt: new Date().toISOString(),
-  }
-
-  const existingIndex = withCollection.decks.findIndex(
-    (item) => item.id === deck.id,
-  )
-
-  const decks =
-    existingIndex === -1
-      ? [deck, ...withCollection.decks]
-      : withCollection.decks.map((item, index) =>
-          index === existingIndex ? deck : item,
-        )
-
-  const nextStore: AppStore = {
-    ...withCollection,
-    decks,
-  }
-  saveStore(nextStore)
-
-  return { store: nextStore, deck }
 }
 
 /** Apply an export onto an existing deck id (card builder import). */

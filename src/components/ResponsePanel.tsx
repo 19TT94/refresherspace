@@ -25,7 +25,7 @@ interface ResponsePanelProps {
   onAsk?: (text: string) => Promise<string>
   /** Optional secondary action: saves the text as a note. */
   noteLabel?: string
-  onNote?: (text: string) => void
+  onNote?: (text: string) => void | Promise<void>
   /** Disables the actions while the caller is busy with the submission. */
   busy?: boolean
   /** Clears the text and reply when this value changes. */
@@ -185,9 +185,16 @@ const ResponsePanel = ({
     }
   }
 
-  const saveNote = () => {
+  const saveNote = async () => {
     if (disabled || !onNote) return
-    onNote(text.trim())
+    setReplyError(null)
+    try {
+      await onNote(text.trim())
+    } catch (error) {
+      console.error(error)
+      setReplyError('Could not save your note.')
+      return
+    }
     setText('')
     setReply(null)
     setNoteSaved(true)

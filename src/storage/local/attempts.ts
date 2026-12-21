@@ -1,5 +1,5 @@
-import type { Attempt, AttemptVerdict } from '../types/attempt'
-import { ATTEMPT_LOG_KEY } from '../types/attempt'
+import type { Attempt, AttemptVerdict } from '../../types/attempt'
+import { ATTEMPT_LOG_KEY } from '../../types/attempt'
 
 const isAttempt = (value: unknown): value is Attempt =>
   typeof value === 'object' &&
