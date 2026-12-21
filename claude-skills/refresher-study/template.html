@@ -68,6 +68,7 @@
   .mark { font-size:.875rem; font-weight:600; }
   .notes { margin:0; padding-left:1.2rem; font-size:.875rem; }
   .none { font-size:.875rem; color:var(--muted); }
+  .status { text-align:center; font-size:.75rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -170,6 +171,9 @@
       }
       root.appendChild(panel);
     }
+    var graded = session.grades.length;
+    var time = new Date(data.rev).toLocaleTimeString();
+    root.appendChild(el('div', 'status', 'Page updated ' + time + ' · ' + graded + ' of ' + cards.length + ' graded' + (grade ? '' : ' · waiting for your answer')));
     save();
     flipper.focus({ preventScroll: true });
   }

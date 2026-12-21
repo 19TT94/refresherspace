@@ -56,6 +56,16 @@ opens on its back so the answer and verdict are visible.
 
 ## 2. Grade as you go
 
+**Record before you speak.** The page shows only what you write into
+`session.json` and rebuild or republish. It cannot grade or reveal the back on
+its own, and a verdict said aloud never reaches it. So for every answer, in the
+same turn and before you give the verdict: write the grade (and any confirmed
+edit) to `session.json`, rebuild/republish the page, then say the verdict. If
+you are in a voice or hands-free mode and cannot run commands in that turn, say
+so and do not move on until the page has been updated. The footer on the page
+("Page updated 10:32:05 · 1 of 5 graded · waiting for your answer") tells the
+user whether it has caught up with you.
+
 The user works through the cards on the page and answers to you, aloud or in
 text. For each answer, grade it with this rubric (the same one the app's
 grader uses, in `src/agent/grade.ts`):
@@ -74,6 +84,8 @@ overrule you).
 - Use the card's back first; use the exam guide when the back is thin or you
   need to settle a close call. Do not grade against a back that looks wrong.
 - Never reveal the back before the user has answered, unless they ask.
+- Verdicts are only **pass** or **fail**, never "partial". For a close call, pick
+  one by the rubric, say why in the feedback sentence, and let the user overrule.
 - If the user disagrees with a verdict, their call stands.
 - To edit a card, agree the new front/back in chat, then put it in `session.json` `edits` and rebuild.
 
