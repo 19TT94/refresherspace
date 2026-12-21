@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  waitForElementToBeRemoved,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
@@ -60,8 +66,8 @@ const markCurrent = async (name: 'Mark correct' | 'Mark incorrect') => {
   await userEvent.click(screen.getByRole('button', { name }))
 }
 
-const renderPractice = () =>
-  render(
+const renderPractice = async () => {
+  const view = render(
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={['/practice/deck-1']}>
         <Routes>
@@ -70,6 +76,9 @@ const renderPractice = () =>
       </MemoryRouter>
     </ThemeProvider>,
   )
+  await waitForElementToBeRemoved(() => screen.queryByText('Loading…'))
+  return view
+}
 
 const seedAttempts = (attempts: object[]) =>
   localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify(attempts))
@@ -161,7 +170,7 @@ describe('PracticePage grading', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('logs a pass when a card is marked correct', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
 
@@ -171,7 +180,7 @@ describe('PracticePage grading', () => {
   })
 
   it('logs a fail when a card is marked incorrect', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(
       screen.getByRole('button', { name: 'Mark incorrect' }),
@@ -183,7 +192,7 @@ describe('PracticePage grading', () => {
   })
 
   it('replaces the mark buttons with a status once a card is marked correct', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
 
@@ -197,7 +206,7 @@ describe('PracticePage grading', () => {
   })
 
   it('brings the mark buttons back on Change and updates the status when re-marked', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
     await userEvent.click(screen.getByRole('button', { name: 'Change' }))
@@ -211,7 +220,7 @@ describe('PracticePage grading', () => {
 
   it('keeps a marked status per card when moving between cards', async () => {
     seedTwoCardDeck()
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -230,7 +239,7 @@ describe('PracticePage grading', () => {
 
   it('shows accuracy only once cards are marked, as correct over practiced', async () => {
     seedExtraCards(3)
-    renderPractice()
+    await renderPractice()
 
     expect(screen.queryByText(/correct/)).not.toBeInTheDocument()
 
@@ -246,7 +255,7 @@ describe('PracticePage grading', () => {
   })
 
   it('updates the accuracy when a mark is changed', async () => {
-    renderPractice()
+    await renderPractice()
     await markCurrent('Mark correct')
     expect(screen.getByText('100% correct')).toBeInTheDocument()
 
@@ -260,7 +269,7 @@ describe('PracticePage grading', () => {
 
   it('shows saved accuracy and the saved status of a card when practice opens', async () => {
     seedAttempts([savedAttempt('card-1', 'pass')])
-    renderPractice()
+    await renderPractice()
 
     expect(screen.getByText('100% correct')).toBeInTheDocument()
 
@@ -274,21 +283,21 @@ describe('PracticePage grading', () => {
       savedAttempt('card-1', 'pass', '2026-01-03T00:00:00.000Z'),
       savedAttempt('card-1', 'fail', '2026-01-02T00:00:00.000Z'),
     ])
-    renderPractice()
+    await renderPractice()
 
     expect(screen.getByText('100% correct')).toBeInTheDocument()
   })
 
-  it('ignores saved attempts that belong to other decks', () => {
+  it('ignores saved attempts that belong to other decks', async () => {
     seedAttempts([savedAttempt('card-1', 'pass', undefined, 'deck-2')])
-    renderPractice()
+    await renderPractice()
 
     expect(screen.queryByText(/correct/)).not.toBeInTheDocument()
   })
 
   it('keeps saved results and accuracy after Shuffle & restart', async () => {
     seedAttempts([savedAttempt('card-1', 'pass')])
-    renderPractice()
+    await renderPractice()
     await userEvent.click(
       screen.getByRole('button', { name: 'Shuffle & restart' }),
     )
@@ -296,14 +305,14 @@ describe('PracticePage grading', () => {
     expect(screen.getByText('100% correct')).toBeInTheDocument()
   })
 
-  it('shows how many cards are completed with the accuracy next to it', () => {
+  it('shows how many cards are completed with the accuracy next to it', async () => {
     seedExtraCards(3)
     seedAttempts([
       savedAttempt('card-1', 'pass'),
       savedAttempt('card-2', 'fail'),
       savedAttempt('card-3', 'pass'),
     ])
-    renderPractice()
+    await renderPractice()
 
     expect(screen.getByText('3 of 4 completed')).toBeInTheDocument()
     expect(screen.getByText('67% correct')).toBeInTheDocument()
@@ -313,7 +322,7 @@ describe('PracticePage grading', () => {
 
   it('raises the completed count when a card is marked but not when its mark is changed', async () => {
     seedExtraCards(3)
-    renderPractice()
+    await renderPractice()
 
     expect(screen.getByText('0 of 4 completed')).toBeInTheDocument()
 
@@ -328,7 +337,7 @@ describe('PracticePage grading', () => {
   })
 
   it('updates the result when the same card is re-marked', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
     await userEvent.click(screen.getByRole('button', { name: 'Change' }))
@@ -342,7 +351,7 @@ describe('PracticePage grading', () => {
   it('leaves the deck unchanged when an answer is graded', async () => {
     mockModelReply('{"pass": true, "feedback": "Yes."}')
     const before = localStorage.getItem(STORAGE_KEY)
-    renderPractice()
+    await renderPractice()
     await askAgent('Paris')
     await screen.findByText('Correct')
 
@@ -351,7 +360,7 @@ describe('PracticePage grading', () => {
 
   it('shows the agent verdict and feedback after submitting an answer', async () => {
     mockModelReply('{"pass": true, "feedback": "Paris is right."}')
-    renderPractice()
+    await renderPractice()
     await askAgent('It is Paris')
 
     expect(await screen.findByText('Correct')).toBeInTheDocument()
@@ -360,7 +369,7 @@ describe('PracticePage grading', () => {
 
   it('logs an agent verdict as coming from the agent', async () => {
     mockModelReply('{"pass": false, "feedback": "That is Lyon."}')
-    renderPractice()
+    await renderPractice()
     await askAgent('Lyon')
     await screen.findByText('Incorrect')
 
@@ -371,7 +380,7 @@ describe('PracticePage grading', () => {
 
   it('shows an error and logs nothing when the agent call fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
-    renderPractice()
+    await renderPractice()
     await askAgent('Paris')
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -380,7 +389,7 @@ describe('PracticePage grading', () => {
 
   it('lets a manual mark override an agent verdict and logs it as manual', async () => {
     mockModelReply('{"pass": false, "feedback": "Not quite."}')
-    renderPractice()
+    await renderPractice()
     await askAgent('Parris')
     await screen.findByText('Incorrect')
     await userEvent.click(screen.getByRole('button', { name: 'Change' }))
@@ -393,7 +402,7 @@ describe('PracticePage grading', () => {
 
   it('answers a question in the modal without flipping or logging', async () => {
     mockModelReply("Think about the country's largest river city.")
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.type(screen.getByLabelText('Your answer'), 'Any hint?')
     await userEvent.click(
@@ -407,7 +416,7 @@ describe('PracticePage grading', () => {
 
   it('sends the card back to the model as context when asking a question', async () => {
     mockModelReply('A hint.')
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.type(screen.getByLabelText('Your answer'), 'Any hint?')
     await userEvent.click(
@@ -422,7 +431,7 @@ describe('PracticePage grading', () => {
   })
 
   it('shows how many cards were marked at the end of a session', async () => {
-    renderPractice()
+    await renderPractice()
     await flipCard()
     await userEvent.click(screen.getByRole('button', { name: 'Mark correct' }))
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }))
@@ -435,7 +444,7 @@ describe('PracticePage grading', () => {
 
   it('hides the mic when the browser has no speech recognition', async () => {
     mockModelReply('{"pass": true, "feedback": "Yes."}')
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
 
     expect(screen.queryByRole('button', { name: /dictat/i })).toBeNull()
@@ -446,7 +455,7 @@ describe('PracticePage grading', () => {
   it('puts a dictated transcript in the answer box without submitting it', async () => {
     installRecognition()
     mockModelReply('{"pass": true, "feedback": "Yes."}')
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
@@ -463,7 +472,7 @@ describe('PracticePage grading', () => {
 
   it('asks before the first dictation and remembers the answer', async () => {
     installRecognition({ accepted: false })
-    const { unmount } = renderPractice()
+    const { unmount } = await renderPractice()
     await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
@@ -476,7 +485,7 @@ describe('PracticePage grading', () => {
     expect(FakeRecognition.instances[0].started).toBe(true)
 
     unmount()
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
@@ -488,7 +497,7 @@ describe('PracticePage grading', () => {
 
   it('shows an error when dictation fails and keeps the box usable', async () => {
     installRecognition()
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
@@ -502,7 +511,7 @@ describe('PracticePage grading', () => {
 
   it('shows when dictation is listening and lets you stop it', async () => {
     installRecognition()
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     expect(screen.queryByText('Listening…')).toBeNull()
 
@@ -520,7 +529,7 @@ describe('PracticePage grading', () => {
 
   it('shows words as they are heard and only adds finished ones to the box', async () => {
     installRecognition()
-    renderPractice()
+    await renderPractice()
     await openResponsePanel()
     await userEvent.click(
       screen.getByRole('button', { name: 'Start dictation' }),
@@ -538,14 +547,14 @@ describe('PracticePage grading', () => {
   })
 
   it('keeps the keyboard hint dismissed once it has been dismissed', async () => {
-    const { unmount } = renderPractice()
+    const { unmount } = await renderPractice()
     expect(screen.getByText(/Space \/ Enter flips/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss hint' }))
     expect(screen.queryByText(/Space \/ Enter flips/)).toBeNull()
 
     unmount()
-    renderPractice()
+    await renderPractice()
     expect(screen.queryByText(/Space \/ Enter flips/)).toBeNull()
   })
 })
@@ -577,7 +586,7 @@ describe('PracticePage notes', () => {
   beforeEach(seedDeck)
 
   it('stores a saved note in the notes log against the current card', async () => {
-    renderPractice()
+    await renderPractice()
     await saveNote('Add an example')
 
     expect(readNotes()).toMatchObject([
@@ -591,7 +600,7 @@ describe('PracticePage notes', () => {
   })
 
   it('confirms a saved note, then closes the callout', async () => {
-    renderPractice()
+    await renderPractice()
     await saveNote('Add an example')
 
     expect(await screen.findByText('Note saved')).toBeInTheDocument()
@@ -601,7 +610,7 @@ describe('PracticePage notes', () => {
     )
   })
 
-  it('counts only the open notes of this deck on the card', () => {
+  it('counts only the open notes of this deck on the card', async () => {
     localStorage.setItem(
       NOTE_LOG_KEY,
       JSON.stringify([
@@ -611,7 +620,7 @@ describe('PracticePage notes', () => {
         savedNote('n4', 'card-1', 'open', 'deck-2'),
       ]),
     )
-    renderPractice()
+    await renderPractice()
 
     expect(screen.getByTitle('2 open notes on this card')).toHaveTextContent(
       '2',
@@ -620,7 +629,7 @@ describe('PracticePage notes', () => {
 
   it('leaves the deck store untouched when a note is saved', async () => {
     const before = localStorage.getItem(STORAGE_KEY)
-    renderPractice()
+    await renderPractice()
     await saveNote('Add an example')
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe(before)

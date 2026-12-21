@@ -1,14 +1,7 @@
-import type { AppStore, Deck, DeckExport, Flashcard } from '../types/deck'
+import type { AppStorage } from '../storage/types'
+import type { Deck, DeckExport, Flashcard } from '../types/deck'
+import { createEmptyCard, createId } from './cards'
 import { withPlainFields } from './markdown'
-import {
-  createEmptyCard,
-  createId,
-  getCollection,
-  loadStore,
-  replaceDeckFromExport,
-} from './store'
-
-export { createEmptyCard, createId } from './store'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -82,26 +75,26 @@ export const parseDeckExport = (raw: string): ParseDeckExportResult => {
   }
 }
 
-export const toDeckExport = (deck: Deck): DeckExport => {
-  const store = loadStore()
-  const collection = getCollection(store, deck.collectionId)
-
+export const toDeckExport = (
+  deck: Deck,
+  collectionName: string,
+): DeckExport => {
   return {
     version: 1,
     deck: {
       ...deck,
       cards: deck.cards.map((card) => withPlainFields(card)),
-      collectionName: collection?.name ?? 'Default',
+      collectionName,
       updatedAt: new Date().toISOString(),
     },
   }
 }
 
-export const serializeDeck = (deck: Deck): string =>
-  JSON.stringify(toDeckExport(deck), null, 2)
+export const serializeDeck = (deck: Deck, collectionName: string): string =>
+  JSON.stringify(toDeckExport(deck, collectionName), null, 2)
 
-export const downloadDeckJson = (deck: Deck): void => {
-  const json = serializeDeck(deck)
+export const downloadDeckJson = (deck: Deck, collectionName: string): void => {
+  const json = serializeDeck(deck, collectionName)
   const blob = new Blob([json], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const slug =
@@ -117,17 +110,21 @@ export const downloadDeckJson = (deck: Deck): void => {
   URL.revokeObjectURL(url)
 }
 
-export const importDeckFromJson = (
+export const importDeckFromJson = async (
   raw: string,
   currentDeckId: string,
-): { ok: true; deck: Deck; store: AppStore } | { ok: false; error: string } => {
+  storage: AppStorage,
+): Promise<{ ok: true; deck: Deck } | { ok: false; error: string }> => {
   const parsed = parseDeckExport(raw)
   if (!parsed.ok) return parsed
 
-  const result = replaceDeckFromExport(loadStore(), currentDeckId, parsed.data)
-  if ('error' in result) {
-    return { ok: false, error: result.error }
+  try {
+    const deck = await storage.replaceDeckFromExport(currentDeckId, parsed.data)
+    return { ok: true, deck }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Could not import deck.',
+    }
   }
-
-  return { ok: true, deck: result.deck, store: result.store }
 }

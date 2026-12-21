@@ -1,40 +1,71 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+// Hooks
+import { useAsyncData } from './useAsyncData'
+import { useStorage } from './useStorage'
 
 // Utils
-import { downloadDeckJson, serializeDeck } from '../lib/deckJson'
+import { createEmptyCard } from '../lib/cards'
+import {
+  downloadDeckJson,
+  importDeckFromJson,
+  serializeDeck,
+} from '../lib/deckJson'
 import { applyMarkdownPatch } from '../lib/markdown'
-import { createEmptyCard, getDeck, loadStore, updateDeck } from '../lib/store'
 
 // Types
 import type { Deck, Flashcard } from '../types/deck'
 
 export const useDeckEditor = (deckId: string) => {
-  const [deck, setDeck] = useState<Deck | null>(() => {
-    const store = loadStore()
-    return getDeck(store, deckId) ?? null
-  })
+  const storage = useStorage()
+  const loaded = useAsyncData(async () => {
+    const [deck, collections] = await Promise.all([
+      storage.getDeck(deckId),
+      storage.listCollections(),
+    ])
+    const collection = collections.find(
+      (item) => item.id === deck?.collectionId,
+    )
+    return { deck, collectionName: collection?.name ?? 'Default' }
+  }, deckId)
+
+  // Edits made here win over the loaded copy until the deck is reloaded.
+  const [edited, setEdited] = useState<{ id: string; deck: Deck } | null>(null)
+  const deck = edited?.id === deckId ? edited.deck : (loaded.data?.deck ?? null)
+  const collectionName = loaded.data?.collectionName ?? 'Default'
+
+  const [saveFailed, setSaveFailed] = useState(false)
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>(
     'idle',
   )
 
+  const latest = useRef<Deck | null>(null)
   useEffect(() => {
-    const store = loadStore()
-    setDeck(getDeck(store, deckId) ?? null)
-  }, [deckId])
+    latest.current = deck
+  }, [deck])
 
   const persist = useCallback(
     (updater: (current: Deck) => Deck) => {
-      setDeck((current) => {
-        if (!current) return current
-        const next = updater(current)
-        updateDeck(loadStore(), deckId, () => next)
-        return { ...next, updatedAt: new Date().toISOString() }
-      })
+      const current = latest.current
+      if (!current) return
+      const next = { ...updater(current), updatedAt: new Date().toISOString() }
+      latest.current = next
+      setEdited({ id: deckId, deck: next })
+      storage.saveDeck(next).then(
+        () => setSaveFailed(false),
+        (error: unknown) => {
+          console.error(error)
+          setSaveFailed(true)
+        },
+      )
     },
-    [deckId],
+    [deckId, storage],
   )
 
-  const json = useMemo(() => (deck ? serializeDeck(deck) : ''), [deck])
+  const json = useMemo(
+    () => (deck ? serializeDeck(deck, collectionName) : ''),
+    [deck, collectionName],
+  )
 
   const updateCard = useCallback(
     (cardId: string, patch: Partial<Pick<Flashcard, 'front' | 'back'>>) => {
@@ -94,26 +125,38 @@ export const useDeckEditor = (deckId: string) => {
   const copyJson = useCallback(async () => {
     if (!deck) return
     try {
-      await navigator.clipboard.writeText(serializeDeck(deck))
+      await navigator.clipboard.writeText(serializeDeck(deck, collectionName))
       setCopyStatus('copied')
       window.setTimeout(() => setCopyStatus('idle'), 2000)
     } catch {
       setCopyStatus('error')
       window.setTimeout(() => setCopyStatus('idle'), 2000)
     }
-  }, [deck])
+  }, [deck, collectionName])
 
   const downloadJson = useCallback(() => {
     if (!deck) return
-    downloadDeckJson(deck)
-  }, [deck])
+    downloadDeckJson(deck, collectionName)
+  }, [deck, collectionName])
 
-  const reload = useCallback(() => {
-    setDeck(getDeck(loadStore(), deckId) ?? null)
-  }, [deckId])
+  const importJson = useCallback(
+    async (raw: string) => {
+      const result = await importDeckFromJson(raw, deckId, storage)
+      if (result.ok) {
+        setEdited(null)
+        loaded.reload()
+      }
+      return result
+    },
+    [deckId, storage, loaded],
+  )
 
   return {
     deck,
+    collectionName,
+    loading: loaded.loading,
+    loadFailed: loaded.failed,
+    saveFailed,
     json,
     copyStatus,
     updateCard,
@@ -122,6 +165,6 @@ export const useDeckEditor = (deckId: string) => {
     moveCard,
     copyJson,
     downloadJson,
-    reload,
+    importJson,
   }
 }

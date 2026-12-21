@@ -1,4 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import {
+  render,
+  screen,
+  waitForElementToBeRemoved,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
@@ -58,8 +63,8 @@ const readNotes = () =>
     status: string
   }[]
 
-const renderBuilder = () =>
-  render(
+const renderBuilder = async () => {
+  const view = render(
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={['/decks/deck-1']}>
         <Routes>
@@ -69,16 +74,19 @@ const renderBuilder = () =>
       </MemoryRouter>
     </ThemeProvider>,
   )
+  await waitForElementToBeRemoved(() => screen.queryByText('Loading…'))
+  return view
+}
 
 describe('CardBuilderPage notes', () => {
-  it('shows the open-notes badge and lists the notes on a card that has them', () => {
+  it('shows the open-notes badge and lists the notes on a card that has them', async () => {
     seedDeck(2)
     seedNotes([
       note('n1', 'card-1'),
       note('n2', 'card-1'),
       note('n3', 'card-2'),
     ])
-    renderBuilder()
+    await renderBuilder()
 
     expect(screen.getByText('2 open notes')).toBeInTheDocument()
     const list = screen.getByRole('list', { name: 'Study notes' })
@@ -90,7 +98,7 @@ describe('CardBuilderPage notes', () => {
   it('drops a note from the open count on Done and keeps it in the log as done', async () => {
     seedDeck(1)
     seedNotes([note('n1', 'card-1'), note('n2', 'card-1')])
-    renderBuilder()
+    await renderBuilder()
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Done' })[0])
     expect(screen.getByText('1 open note')).toBeInTheDocument()
@@ -106,7 +114,7 @@ describe('CardBuilderPage notes', () => {
   it('limits Previous and Next to cards with open notes when the filter is on', async () => {
     seedDeck(4)
     seedNotes([note('n1', 'card-2'), note('n2', 'card-4')])
-    renderBuilder()
+    await renderBuilder()
 
     await userEvent.click(
       screen.getByRole('button', { name: 'With open notes (2)' }),
@@ -122,7 +130,7 @@ describe('CardBuilderPage notes', () => {
   it('limits the card picker to cards with open notes when the filter is on', async () => {
     seedDeck(4)
     seedNotes([note('n1', 'card-2'), note('n2', 'card-4')])
-    renderBuilder()
+    await renderBuilder()
 
     await userEvent.click(
       screen.getByRole('button', { name: 'With open notes (2)' }),
@@ -137,7 +145,7 @@ describe('CardBuilderPage notes', () => {
   it('keeps notes attached to their cards when a deck export is imported', async () => {
     seedDeck(1)
     seedNotes([note('n1', 'card-1')])
-    const { container } = renderBuilder()
+    const { container } = await renderBuilder()
     const exported = {
       version: 1,
       deck: {

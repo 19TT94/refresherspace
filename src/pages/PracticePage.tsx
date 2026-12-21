@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
+
+// Hooks
+import { useAsyncData } from '../hooks/useAsyncData'
+import { useStorage } from '../hooks/useStorage'
 
 // Components
 import ResponsePanel from '../components/ResponsePanel'
@@ -17,6 +21,7 @@ import {
   Panel,
   PanelTitle,
   IconButton,
+  StatusMessage,
 } from '../components/ui'
 
 // Agent
@@ -24,14 +29,10 @@ import { gradeAnswer } from '../agent/grade'
 import { askHint } from '../agent/hint'
 import type { GradeResult } from '../agent/grade'
 
-// Utils
-import { latestVerdicts, recordAttempt } from '../lib/attempts'
-import { addNote, openNotesByCard } from '../lib/notes'
-import { getDeck, loadStore } from '../lib/store'
-
 // Types
 import type { AttemptSource, AttemptVerdict } from '../types/attempt'
-import type { Flashcard } from '../types/deck'
+import type { Deck, Flashcard } from '../types/deck'
+import type { Note } from '../types/note'
 
 const shuffleCards = (cards: Flashcard[]) => {
   const next = [...cards]
@@ -75,47 +76,34 @@ const NoteCountIcon = () => (
   </svg>
 )
 
-const PracticePage = () => {
-  const { deckId = '' } = useParams()
+interface PracticeSessionProps {
+  deck: Deck
+  initialMarks: Record<string, AttemptVerdict>
+  initialOpenNotes: Record<string, Note[]>
+}
+
+const PracticeSession = ({
+  deck,
+  initialMarks,
+  initialOpenNotes,
+}: PracticeSessionProps) => {
   const navigate = useNavigate()
-  const store = useMemo(() => loadStore(), [deckId])
-  const deck = getDeck(store, deckId)
+  const storage = useStorage()
 
   const [order, setOrder] = useState<Flashcard[]>(() =>
-    deck ? shuffleCards(deck.cards) : [],
+    shuffleCards(deck.cards),
   )
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [finished, setFinished] = useState(false)
-  const [marks, setMarks] = useState<Record<string, AttemptVerdict>>(() =>
-    deck
-      ? latestVerdicts(
-          deck.id,
-          deck.cards.map((item) => item.id),
-        )
-      : {},
-  )
+  const [marks, setMarks] =
+    useState<Record<string, AttemptVerdict>>(initialMarks)
   const [changingId, setChangingId] = useState<string | null>(null)
-  const [openNotes, setOpenNotes] = useState(() => openNotesByCard(deckId))
+  const [openNotes, setOpenNotes] = useState(initialOpenNotes)
+  const [saveFailed, setSaveFailed] = useState(false)
   const [passStartedAt, setPassStartedAt] = useState(() =>
     new Date().toISOString(),
   )
-
-  useEffect(() => {
-    if (!deck) return
-    setOrder(shuffleCards(deck.cards))
-    setIndex(0)
-    setFlipped(false)
-    setFinished(false)
-    setPassStartedAt(new Date().toISOString())
-    setMarks(
-      latestVerdicts(
-        deck.id,
-        deck.cards.map((item) => item.id),
-      ),
-    )
-    setChangingId(null)
-  }, [deck])
 
   const card = order[index]
   const total = order.length
@@ -130,27 +118,29 @@ const PracticePage = () => {
     setFlipped(false)
     setFinished(false)
     setPassStartedAt(new Date().toISOString())
-    setMarks(
-      latestVerdicts(
-        deck.id,
-        deck.cards.map((item) => item.id),
-      ),
-    )
     setChangingId(null)
   }, [deck])
 
   const mark = (verdict: AttemptVerdict, source: AttemptSource) => {
     if (!deck || !card) return
-    recordAttempt(
-      {
-        deckId: deck.id,
-        cardId: card.id,
-        at: new Date().toISOString(),
-        verdict,
-        source,
-      },
-      passStartedAt,
-    )
+    storage
+      .recordAttempt(
+        {
+          deckId: deck.id,
+          cardId: card.id,
+          at: new Date().toISOString(),
+          verdict,
+          source,
+        },
+        passStartedAt,
+      )
+      .then(
+        () => setSaveFailed(false),
+        (error: unknown) => {
+          console.error(error)
+          setSaveFailed(true)
+        },
+      )
     setMarks((current) => ({ ...current, [card.id]: verdict }))
     setChangingId(null)
   }
@@ -251,10 +241,6 @@ const PracticePage = () => {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [finished, goNext, goPrevious, toggleFlip])
 
-  if (!deck) {
-    return <Navigate to="/" replace />
-  }
-
   if (total === 0) {
     return (
       <Page>
@@ -292,6 +278,12 @@ const PracticePage = () => {
           </Button>
         </TitleRow>
       </PageHeader>
+
+      {saveFailed && (
+        <StatusMessage $tone="danger">
+          Could not save your changes.
+        </StatusMessage>
+      )}
 
       <Session>
         {finished ? (
@@ -436,9 +428,12 @@ const PracticePage = () => {
                   askHint({ front: card.front, back: card.back, question })
                 }
                 noteLabel="Save as note"
-                onNote={(text) => {
-                  addNote(deck.id, card.id, text)
-                  setOpenNotes(openNotesByCard(deck.id))
+                onNote={async (text) => {
+                  const note = await storage.addNote(deck.id, card.id, text)
+                  setOpenNotes((current) => ({
+                    ...current,
+                    [card.id]: [...(current[card.id] ?? []), note],
+                  }))
                 }}
                 busy={checking}
                 resetKey={card.id}
@@ -482,6 +477,52 @@ const PracticePage = () => {
         )}
       </Session>
     </Page>
+  )
+}
+
+const PracticePage = () => {
+  const { deckId = '' } = useParams()
+  const storage = useStorage()
+  const { data, loading, failed } = useAsyncData(async () => {
+    const deck = await storage.getDeck(deckId)
+    if (!deck) return undefined
+    const [marks, openNotes] = await Promise.all([
+      storage.latestVerdicts(
+        deck.id,
+        deck.cards.map((item) => item.id),
+      ),
+      storage.openNotesByCard(deck.id),
+    ])
+    return { deck, marks, openNotes }
+  }, deckId)
+
+  if (failed) {
+    return (
+      <Page>
+        <StatusMessage $tone="danger">Could not load this deck.</StatusMessage>
+      </Page>
+    )
+  }
+
+  if (loading) {
+    return (
+      <Page>
+        <StatusMessage>Loading…</StatusMessage>
+      </Page>
+    )
+  }
+
+  if (!data) {
+    return <Navigate to="/" replace />
+  }
+
+  return (
+    <PracticeSession
+      key={deckId}
+      deck={data.deck}
+      initialMarks={data.marks}
+      initialOpenNotes={data.openNotes}
+    />
   )
 }
 

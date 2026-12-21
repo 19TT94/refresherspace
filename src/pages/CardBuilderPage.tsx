@@ -1,9 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 
 // Hooks
 import { useDeckEditor } from '../hooks/useDeckEditor'
+import { useStorage } from '../hooks/useStorage'
 
 // Components
 import CardEditor from '../components/CardEditor'
@@ -17,14 +25,12 @@ import {
   Page,
   PageHeader,
   SearchSelect,
+  StatusMessage,
 } from '../components/ui'
-
-// Utils
-import { importDeckFromJson } from '../lib/deckJson'
-import { markNoteDone, openNotesByCard } from '../lib/notes'
 
 // Types
 import type { Flashcard } from '../types/deck'
+import type { Note } from '../types/note'
 
 const cardOptionLabel = (card: Flashcard, index: number) => {
   const preview = (card.frontPlain || card.front).replace(/\s+/g, ' ').trim()
@@ -36,9 +42,13 @@ const cardOptionLabel = (card: Flashcard, index: number) => {
 const CardBuilderPage = () => {
   const { deckId = '' } = useParams()
   const navigate = useNavigate()
+  const storage = useStorage()
 
   const {
     deck,
+    loading,
+    loadFailed,
+    saveFailed,
     json,
     copyStatus,
     updateCard,
@@ -46,7 +56,7 @@ const CardBuilderPage = () => {
     removeCard,
     copyJson,
     downloadJson,
-    reload,
+    importJson,
   } = useDeckEditor(deckId)
 
   const [jsonModalOpen, setJsonModalOpen] = useState(false)
@@ -56,7 +66,27 @@ const CardBuilderPage = () => {
   const [cardQuery, setCardQuery] = useState('')
   const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('preview')
   const [onlyWithNotes, setOnlyWithNotes] = useState(false)
-  const [notesByCard, setNotesByCard] = useState(() => openNotesByCard(deckId))
+  const [notesByCard, setNotesByCard] = useState<Record<string, Note[]> | null>(
+    null,
+  )
+  const [notesFailed, setNotesFailed] = useState(false)
+  const [noteActionFailed, setNoteActionFailed] = useState(false)
+
+  const loadNotes = useCallback(async () => {
+    try {
+      const notes = await storage.openNotesByCard(deckId)
+      setNotesByCard(notes)
+      return notes
+    } catch (error) {
+      console.error(error)
+      setNotesFailed(true)
+      return {}
+    }
+  }, [storage, deckId])
+
+  useEffect(() => {
+    loadNotes()
+  }, [loadNotes])
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -78,9 +108,9 @@ const CardBuilderPage = () => {
   const activeCard =
     deck && activeIndex >= 0 ? deck.cards[activeIndex] : deck?.cards[0]
 
-  const refreshNotes = () => setNotesByCard(openNotesByCard(deckId))
+  const openNotes = useMemo(() => notesByCard ?? {}, [notesByCard])
   const notedCount = deck
-    ? deck.cards.filter((card) => notesByCard[card.id]?.length).length
+    ? deck.cards.filter((card) => openNotes[card.id]?.length).length
     : 0
 
   // Cards reachable via the picker and Previous/Next (filtered when on)
@@ -88,10 +118,10 @@ const CardBuilderPage = () => {
     if (!deck) return []
     return onlyWithNotes
       ? deck.cards.filter(
-          (card) => notesByCard[card.id]?.length || card.id === activeCardId,
+          (card) => openNotes[card.id]?.length || card.id === activeCardId,
         )
       : deck.cards
-  }, [deck, onlyWithNotes, notesByCard, activeCardId])
+  }, [deck, onlyWithNotes, openNotes, activeCardId])
 
   // Map all cards in the deck for search select
   const allCards = useMemo(() => {
@@ -99,13 +129,29 @@ const CardBuilderPage = () => {
     return deck.cards
       .map((card, index) => ({ card, index }))
       .filter(({ card }) => card.id !== activeCard.id)
-      .filter(({ card }) => !onlyWithNotes || notesByCard[card.id]?.length)
+      .filter(({ card }) => !onlyWithNotes || openNotes[card.id]?.length)
       .map(({ card, index }) => ({
         value: card.id,
-        label: `${notesByCard[card.id]?.length ? '● ' : ''}${cardOptionLabel(card, index)}`,
+        label: `${openNotes[card.id]?.length ? '● ' : ''}${cardOptionLabel(card, index)}`,
         keywords: `${card.frontPlain} ${card.backPlain} ${card.front} ${card.back}`,
       }))
-  }, [deck, activeCard, onlyWithNotes, notesByCard])
+  }, [deck, activeCard, onlyWithNotes, openNotes])
+
+  if (loadFailed || notesFailed) {
+    return (
+      <Page>
+        <StatusMessage $tone="danger">Could not load this deck.</StatusMessage>
+      </Page>
+    )
+  }
+
+  if (loading || notesByCard === null) {
+    return (
+      <Page>
+        <StatusMessage>Loading…</StatusMessage>
+      </Page>
+    )
+  }
 
   if (!deck || !activeCard) {
     return <Navigate to="/" replace />
@@ -129,14 +175,13 @@ const CardBuilderPage = () => {
 
     try {
       const raw = await file.text()
-      const result = importDeckFromJson(raw, deckId)
+      const result = await importJson(raw)
       if (!result.ok) {
         setImportError(result.error)
         return
       }
 
       setImportError(null)
-      reload()
     } catch {
       setImportError('Could not read that file.')
     }
@@ -228,6 +273,11 @@ const CardBuilderPage = () => {
             </HeaderActions>
           </TitleRow>
           {importError && <ImportError role="alert">{importError}</ImportError>}
+          {(saveFailed || noteActionFailed) && (
+            <StatusMessage $tone="danger">
+              Could not save your changes.
+            </StatusMessage>
+          )}
         </PageHeader>
 
         <EditorSection>
@@ -257,9 +307,8 @@ const CardBuilderPage = () => {
               variant={onlyWithNotes ? 'primary' : 'outline'}
               size="sm"
               aria-pressed={onlyWithNotes}
-              onClick={() => {
-                const fresh = openNotesByCard(deckId)
-                setNotesByCard(fresh)
+              onClick={async () => {
+                const fresh = await loadNotes()
                 if (!onlyWithNotes) {
                   const first = deck.cards.find((c) => fresh[c.id]?.length)
                   if (first) {
@@ -293,10 +342,16 @@ const CardBuilderPage = () => {
               onRemove={handleRemoveCard}
               onPreviousCard={handlePreviousCard}
               onNextCard={handleNextCard}
-              notes={notesByCard[activeCard.id]}
-              onResolveNote={(noteId) => {
-                markNoteDone(noteId)
-                refreshNotes()
+              notes={openNotes[activeCard.id]}
+              onResolveNote={async (noteId) => {
+                try {
+                  await storage.markNoteDone(noteId)
+                  setNoteActionFailed(false)
+                } catch (error) {
+                  console.error(error)
+                  setNoteActionFailed(true)
+                }
+                await loadNotes()
               }}
               hasPrevious={
                 navCards.findIndex((c) => c.id === activeCard.id) > 0

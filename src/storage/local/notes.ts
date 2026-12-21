@@ -1,6 +1,6 @@
-import type { Note } from '../types/note'
-import { NOTE_LOG_KEY } from '../types/note'
-import { createId } from './store'
+import type { Note } from '../../types/note'
+import { NOTE_LOG_KEY } from '../../types/note'
+import { createId } from '../../lib/cards'
 
 const isNote = (value: unknown): value is Note =>
   typeof value === 'object' &&
