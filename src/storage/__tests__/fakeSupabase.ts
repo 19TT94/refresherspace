@@ -3,6 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 type Row = Record<string, unknown>
 type Filter = (row: Row) => boolean
 
+// Postgres writes a timestamptz back with an offset, not the `Z` it was sent.
+const asReturned = (row: Row): Row =>
+  typeof row.at === 'string'
+    ? { ...row, at: row.at.replace(/(\.000)?Z$/, '+00:00') }
+    : row
+
 // An in-memory stand-in for the slice of supabase-js the adapter uses: rows
 // are scoped to one signed-in user (as row-level security would do), and a
 // call can be made to fail.
@@ -22,6 +28,7 @@ export const createFakeSupabase = (userId = 'user-1') => {
     private filters: Filter[] = []
     private orderBy: { column: string; ascending: boolean } | null = null
     private single: 'maybe' | null = null
+    private slice: [number, number] | null = null
 
     private table: string
 
@@ -65,6 +72,10 @@ export const createFakeSupabase = (userId = 'user-1') => {
     }
     order(column: string, options?: { ascending?: boolean }) {
       this.orderBy = { column, ascending: options?.ascending ?? true }
+      return this
+    }
+    range(from: number, to: number) {
+      this.slice = [from, to]
       return this
     }
     maybeSingle() {
@@ -124,8 +135,9 @@ export const createFakeSupabase = (userId = 'user-1') => {
         )
         if (!ascending) found.reverse()
       }
+      if (this.slice) found = found.slice(this.slice[0], this.slice[1] + 1)
       if (this.single) return { data: found[0] ?? null, error: null }
-      return { data: found, error: null }
+      return { data: found.map(asReturned), error: null }
     }
   }
 

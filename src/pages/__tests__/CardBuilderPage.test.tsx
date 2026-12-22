@@ -10,9 +10,14 @@ import { ThemeProvider } from 'styled-components'
 
 import CardBuilderPage from '../CardBuilderPage'
 
+import { createLocalStorageAdapter } from '../../storage/localStorageAdapter'
+import { StorageContext } from '../../storage/StorageContext'
+import type { AppStorage } from '../../storage/types'
+
 import { theme } from '../../styles/theme'
 import { STORAGE_KEY } from '../../types/deck'
 import { NOTE_LOG_KEY } from '../../types/note'
+import { ATTEMPT_LOG_KEY } from '../../types/attempt'
 
 const card = (n: number) => ({
   id: `card-${n}`,
@@ -63,16 +68,20 @@ const readNotes = () =>
     status: string
   }[]
 
-const renderBuilder = async () => {
+const renderBuilder = async (
+  storage: AppStorage = createLocalStorageAdapter(),
+) => {
   const view = render(
-    <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={['/decks/deck-1']}>
-        <Routes>
-          <Route path="/decks/:deckId" element={<CardBuilderPage />} />
-          <Route path="/" element={<p>Deck list</p>} />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>,
+    <StorageContext.Provider value={storage}>
+      <ThemeProvider theme={theme}>
+        <MemoryRouter initialEntries={['/decks/deck-1']}>
+          <Routes>
+            <Route path="/decks/:deckId" element={<CardBuilderPage />} />
+            <Route path="/" element={<p>Deck list</p>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    </StorageContext.Provider>,
   )
   await waitForElementToBeRemoved(() => screen.queryByText('Loading…'))
   return view
@@ -165,5 +174,177 @@ describe('CardBuilderPage notes', () => {
 
     expect(await screen.findByText('Imported front')).toBeInTheDocument()
     expect(screen.getByText('1 open note')).toBeInTheDocument()
+  })
+})
+
+// An export with rewritten card text and the grades from a study session.
+const sessionExport = (cards: object[], grades: object[]) =>
+  new File(
+    [
+      JSON.stringify({
+        version: 1,
+        deck: {
+          id: 'deck-1',
+          title: 'Capitals',
+          collectionName: 'Default',
+          cards,
+        },
+        session: { grades },
+      }),
+    ],
+    'capitals.json',
+    { type: 'application/json' },
+  )
+
+const rewritten = { id: 'card-1', front: 'Imported front', back: 'Paris' }
+const passed = (cardId: string) => ({
+  cardId,
+  verdict: 'pass',
+  at: '2026-01-02T10:00:00.000Z',
+})
+
+const storedFronts = () =>
+  (
+    JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '') as {
+      decks: { cards: { front: string }[] }[]
+    }
+  ).decks[0].cards.map((item) => item.front)
+
+const storedAttempts = () =>
+  JSON.parse(localStorage.getItem(ATTEMPT_LOG_KEY) ?? '[]') as {
+    cardId: string
+  }[]
+
+const uploadToImport = (container: HTMLElement, file: File) =>
+  userEvent.upload(
+    container.querySelector('input[type="file"]') as HTMLInputElement,
+    file,
+  )
+
+describe('CardBuilderPage import of a file with study results', () => {
+  it('asks first, and cancelling changes nothing', async () => {
+    seedDeck(1)
+    const { container } = await renderBuilder()
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten], [passed('card-1')]),
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    expect(storedFronts()).toEqual(['Question 1?'])
+    expect(storedAttempts()).toEqual([])
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(storedFronts()).toEqual(['Question 1?'])
+    expect(storedAttempts()).toEqual([])
+  })
+
+  it('replaces the cards and then loads results when Both is chosen', async () => {
+    seedDeck(1)
+    const { container } = await renderBuilder()
+    const added = { id: 'card-new', front: 'New front', back: 'Rome' }
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten, added], [passed('card-1'), passed('card-new')]),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Both' }))
+
+    expect(await screen.findByText(/Loaded 2 new results/)).toBeInTheDocument()
+    expect(storedFronts()).toEqual(['Imported front', 'New front'])
+    expect(storedAttempts().map((entry) => entry.cardId)).toEqual([
+      'card-1',
+      'card-new',
+    ])
+  })
+
+  it('saves no results when Cards only is chosen', async () => {
+    seedDeck(1)
+    const { container } = await renderBuilder()
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten], [passed('card-1')]),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cards only' }),
+    )
+
+    expect(await screen.findByText('Imported front')).toBeInTheDocument()
+    expect(storedFronts()).toEqual(['Imported front'])
+    expect(storedAttempts()).toEqual([])
+  })
+
+  it('saves results and leaves the cards alone when Results only is chosen', async () => {
+    seedDeck(1)
+    const { container } = await renderBuilder()
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten], [passed('card-1')]),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Results only' }),
+    )
+
+    expect(await screen.findByText(/Loaded 1 new result/)).toBeInTheDocument()
+    expect(storedFronts()).toEqual(['Question 1?'])
+    expect(storedAttempts().map((entry) => entry.cardId)).toEqual(['card-1'])
+  })
+
+  it('says the cards are in when saving the results fails', async () => {
+    seedDeck(1)
+    const { container } = await renderBuilder()
+    const setItem = Storage.prototype.setItem
+    const spy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key, value) {
+        if (key === ATTEMPT_LOG_KEY) throw new Error('Storage is full')
+        setItem.call(this, key, value)
+      })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten], [passed('card-1')]),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Both' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Cards imported. The results could not be saved.',
+    )
+    expect(storedFronts()).toEqual(['Imported front'])
+    spy.mockRestore()
+    vi.restoreAllMocks()
+  })
+
+  it('disables Import JSON while an import is running', async () => {
+    seedDeck(1)
+    let finish = () => {}
+    const { container } = await renderBuilder({
+      ...createLocalStorageAdapter(),
+      appendAttempts: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        }),
+    })
+
+    await uploadToImport(
+      container,
+      sessionExport([rewritten], [passed('card-1')]),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Results only' }),
+    )
+    const button = screen.getByRole('button', { name: 'Import JSON' })
+    expect(button).toBeDisabled()
+
+    finish()
+    expect(await screen.findByText(/Loaded 1 new result/)).toBeInTheDocument()
+    expect(button).toBeEnabled()
   })
 })

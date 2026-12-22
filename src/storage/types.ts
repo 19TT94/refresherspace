@@ -21,6 +21,10 @@ export interface AppStorage {
 
   /** An earlier attempt on the same card since `passStartedAt` is replaced. */
   recordAttempt: (attempt: Attempt, passStartedAt: string) => Promise<void>
+  /** Adds every entry; unlike recordAttempt, nothing is replaced. */
+  appendAttempts: (attempts: Attempt[]) => Promise<void>
+  /** Every saved attempt for a deck. */
+  listAttempts: (deckId: string) => Promise<Attempt[]>
   /** Each card's most recent verdict for a deck, keyed by card id. */
   latestVerdicts: (
     deckId: string,

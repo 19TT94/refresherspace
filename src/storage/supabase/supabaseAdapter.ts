@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { createEmptyCard, createId } from '../../lib/cards'
 import { withPlainFields } from '../../lib/markdown'
-import type { AttemptVerdict } from '../../types/attempt'
+import type { Attempt, AttemptVerdict } from '../../types/attempt'
 import {
   DEFAULT_COLLECTION_NAME,
   type Collection,
@@ -47,6 +47,22 @@ const toDeckRow = (deck: Deck, userId: string) => ({
   description: deck.description,
   cards: deck.cards,
   updated_at: deck.updatedAt,
+})
+
+interface AttemptRow {
+  deck_id: string
+  card_id: string
+  at: string
+  verdict: AttemptVerdict
+  source: Attempt['source']
+}
+
+const toAttempt = (row: AttemptRow): Attempt => ({
+  deckId: row.deck_id,
+  cardId: row.card_id,
+  at: row.at,
+  verdict: row.verdict,
+  source: row.source,
 })
 
 const toNote = (row: NoteRow): Note => ({
@@ -116,6 +132,15 @@ export const createSupabaseAdapter = (
     unwrap(await client.from('decks').upsert(toDeckRow(deck, userId)))
   }
 
+  const toAttemptRow = (attempt: Attempt) => ({
+    user_id: userId,
+    deck_id: attempt.deckId,
+    card_id: attempt.cardId,
+    at: attempt.at,
+    verdict: attempt.verdict,
+    source: attempt.source,
+  })
+
   return {
     listDecks: async () =>
       unwrap(
@@ -176,16 +201,30 @@ export const createSupabaseAdapter = (
           .eq('card_id', attempt.cardId)
           .gte('at', passStartedAt),
       )
-      unwrap(
-        await client.from('attempts').insert({
-          user_id: userId,
-          deck_id: attempt.deckId,
-          card_id: attempt.cardId,
-          at: attempt.at,
-          verdict: attempt.verdict,
-          source: attempt.source,
-        }),
-      )
+      unwrap(await client.from('attempts').insert(toAttemptRow(attempt)))
+    },
+    appendAttempts: async (attempts) => {
+      if (attempts.length === 0) return
+      unwrap(await client.from('attempts').insert(attempts.map(toAttemptRow)))
+    },
+    // The server caps how many rows one request returns, so read until a page
+    // comes back empty.
+    listAttempts: async (deckId) => {
+      const rows: AttemptRow[] = []
+      for (;;) {
+        const page = unwrap(
+          await client
+            .from('attempts')
+            .select('deck_id, card_id, at, verdict, source')
+            .eq('user_id', userId)
+            .eq('deck_id', deckId)
+            .order('id')
+            .range(rows.length, rows.length + 999)
+            .returns<AttemptRow[]>(),
+        )
+        if (page.length === 0) return rows.map(toAttempt)
+        rows.push(...page)
+      }
     },
     latestVerdicts: async (deckId, cardIds) => {
       if (cardIds.length === 0) return {}
