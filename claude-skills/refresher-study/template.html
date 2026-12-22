@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refresher study</title>
+<style>
+  :root {
+    --bg:#f4f6f9; --surface:#fff; --hover:#e8edf2; --soft:#ccfbf1; --ink:#1a2332; --muted:#5a6a7a;
+    --border:rgba(26,35,50,.14); --primary:#0d9488; --ok:#059669; --bad:#e11d48;
+    --shadow-sm:0 1px 2px 0 rgb(26 35 50 / .06); --shadow-card:0 8px 24px rgb(26 35 50 / .08);
+    --body:"IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  *, *::before, *::after { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:1rem/1.5 var(--body); -webkit-font-smoothing:antialiased; }
+  main { max-width:56rem; margin:0 auto; padding:24px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { margin:0 0 4px; font-size:1.5rem; font-weight:700; letter-spacing:-.03em; }
+
+  .session { border-radius:.5rem; border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow-sm); padding:20px; display:flex; flex-direction:column; gap:16px; }
+  .bar { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .progress { margin:0; font-size:.875rem; font-weight:600; color:var(--muted); }
+  .hint { font-size:.75rem; color:var(--muted); }
+
+  .card-wrap { position:relative; display:flex; flex-direction:column; }
+  .badges { position:absolute; top:8px; right:8px; z-index:1; display:flex; gap:6px; }
+  .badge { padding:2px 8px; border-radius:9999px; background:var(--soft); color:var(--primary); font-size:.75rem; font-weight:500; }
+
+  .scene { perspective:1200px; display:flex; flex-direction:column; flex:1; min-height:18rem; }
+  .flipper { position:relative; flex:1; width:100%; min-height:16rem; transform-style:preserve-3d; transition:transform .55s ease; transform:rotateY(0deg);
+    cursor:pointer; border:0; padding:0; background:transparent; text-align:left; font:inherit; color:inherit; }
+  .flipper.flipped { transform:rotateY(180deg); }
+  .flipper:focus-visible { outline:none; border-radius:.75rem; box-shadow:0 0 0 2px var(--soft), 0 0 0 4px var(--primary); }
+  .face { position:absolute; inset:0; display:flex; flex-direction:column; gap:12px; padding:20px; border-radius:.75rem; border:1px solid var(--border);
+    background:linear-gradient(160deg, var(--surface) 0%, var(--soft) 140%); box-shadow:var(--shadow-card); backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; }
+  .face.back { transform:rotateY(180deg); }
+  .face-title { flex-shrink:0; font-size:.75rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .face-body { flex:1; min-height:0; overflow:auto; }
+  @media (prefers-reduced-motion: reduce) { .flipper { transition:none; } }
+
+  /* Markdown body, same rules as the app's <Markdown> */
+  .md { color:var(--ink); font-size:1.125rem; line-height:1.45; overflow:auto; min-height:8rem; }
+  .md > *:first-child { margin-top:0; } .md > *:last-child { margin-bottom:0; }
+  .md p, .md ul, .md ol, .md pre, .md blockquote { margin:0 0 12px; }
+  .md ul, .md ol { padding-left:1.25rem; }
+  .md code { font-family:var(--mono); font-size:.9em; padding:.1em .35em; border-radius:.375rem; background:var(--hover); }
+  .md pre { padding:12px; border-radius:.375rem; background:var(--ink); color:#e6edf3; overflow:auto; }
+  .md pre code, .md pre code.hljs { display:block; padding:0; background:transparent; color:inherit; overflow-x:auto; }
+  .md .hljs-comment, .md .hljs-quote { color:#8b9bb4; font-style:italic; }
+  .md .hljs-keyword, .md .hljs-selector-tag, .md .hljs-addition { color:#ff7b72; }
+  .md .hljs-number, .md .hljs-string, .md .hljs-meta .hljs-meta-string, .md .hljs-literal, .md .hljs-doctag, .md .hljs-regexp { color:#a5d6ff; }
+  .md .hljs-title, .md .hljs-section, .md .hljs-name, .md .hljs-selector-id, .md .hljs-selector-class { color:#d2a8ff; }
+  .md .hljs-attribute, .md .hljs-attr, .md .hljs-variable, .md .hljs-template-variable, .md .hljs-type { color:#79c0ff; }
+  .md .hljs-symbol, .md .hljs-bullet, .md .hljs-link, .md .hljs-meta, .md .hljs-selector-attr, .md .hljs-selector-pseudo, .md .hljs-built_in { color:var(--soft); }
+  .md .hljs-emphasis { font-style:italic; } .md .hljs-strong { font-weight:600; }
+  .md a { color:var(--primary); }
+  .md blockquote { padding-left:12px; border-left:3px solid var(--border); color:var(--muted); }
+  .md strong { font-weight:600; }
+  .empty { margin:0; color:var(--muted); font-size:1.125rem; font-style:italic; }
+
+  /* Agent check panel, same shape as the app's practice panel */
+  .panel { border-radius:.5rem; border:1px solid var(--border); background:var(--bg); padding:12px 16px; display:flex; flex-direction:column; gap:8px; }
+  .panel-title { margin:0; font-size:.75rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .answer { margin:0; padding:4px 12px; border-left:3px solid var(--border); display:flex; flex-direction:column; gap:2px; font-size:.875rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .answer span { font-size:.75rem; color:var(--muted); }
+  .feedback { margin:0; display:flex; gap:8px; font-size:.875rem; }
+  .feedback.pass strong { color:var(--ok); } .feedback.fail strong { color:var(--bad); }
+  .mark { font-size:.875rem; font-weight:600; }
+  .notes { margin:0; padding-left:1.2rem; font-size:.875rem; }
+  .none { font-size:.875rem; color:var(--muted); }
+  .status { text-align:center; font-size:.75rem; color:var(--muted); }
+  .finish { align-self:center; border:0; border-radius:.5rem; padding:.6rem 1.25rem; font:inherit; font-weight:600; color:#fff; background:var(--primary); cursor:pointer; }
+  .finish:hover { filter:brightness(.92); }
+  .finish:focus-visible { outline:none; box-shadow:0 0 0 2px var(--soft), 0 0 0 4px var(--primary); }
+</style>
+</head>
+<body>
+<main>
+  <div class="session" id="session" aria-live="polite"></div>
+</main>
+
+<script type="application/json" id="deck-data">__DECK_JSON__</script>
+<script>
+/*__SESSION_JS__*/
+</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('deck-data').textContent);
+  var cards = data.deck.cards;
+  var session = data.session || { grades: [] };
+  var root = document.getElementById('session');
+  var index = 0, flipped = false;
+
+  function el(tag, cls, html) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (html != null) node.innerHTML = html;
+    return node;
+  }
+  function latestGrade(id) {
+    var found = null;
+    session.grades.forEach(function (g) { if (g.cardId === id) found = g; });
+    return found;
+  }
+  // Accuracy counts each card's first attempt, so a retry after an edit does not hide a miss.
+  function stats() {
+    var first = {};
+    session.grades.forEach(function (g) { if (!(g.cardId in first)) first[g.cardId] = g.verdict; });
+    var ids = Object.keys(first);
+    var passed = ids.filter(function (id) { return first[id] === 'pass'; }).length;
+    return { graded: ids.length, passed: passed };
+  }
+  var downloaded = null;
+  function download() {
+    var name = (data.deck.title || 'deck').replace(/[^\w.-]+/g, '-') + '-session.json';
+    var out = { version: data.version, deck: data.deck, session: { grades: session.grades } };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+    var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    downloaded = name; draw();
+  }
+  function body(html, emptyLabel) {
+    return html ? '<div class="md">' + html + '</div>' : '<p class="empty">' + emptyLabel + '</p>';
+  }
+  // Claude drives: each rebuild (new rev) moves to session.current, or the first
+  // ungraded card. Manual flips and arrow moves survive the auto-reload below.
+  // Storage can be blocked (sandboxed artifact frames); the page still works without it.
+  function save() { try { sessionStorage.setItem('refresher-study', JSON.stringify({ rev: data.rev, index: index, flipped: flipped })); } catch (e) {} }
+  function open(n) {
+    index = n >= 0 && n < cards.length ? n : 0;
+    flipped = !!latestGrade(cards[index].id);
+  }
+  function start() {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('refresher-study')); } catch (e) {}
+    if (saved && saved.rev === data.rev && saved.index < cards.length) { index = saved.index; flipped = saved.flipped; return; }
+    if (data.current) { open(data.current - 1); return; }
+    var firstOpen = 0;
+    for (var i = 0; i < cards.length; i++) { if (!latestGrade(cards[i].id)) { firstOpen = i; break; } }
+    open(firstOpen);
+  }
+
+  function draw() {
+    var card = cards[index];
+    var rendered = data.html[card.id];
+    root.innerHTML = '';
+
+    var bar = el('div', 'bar');
+    var left = el('div');
+    var title = el('h1'); title.textContent = data.deck.title;
+    left.appendChild(title);
+    var progress = el('p', 'progress'); progress.textContent = 'Card ' + (index + 1) + ' of ' + cards.length;
+    left.appendChild(progress);
+    bar.appendChild(left);
+    bar.appendChild(el('span', 'hint', 'Space flips the card · ← → move'));
+    root.appendChild(bar);
+
+    var wrap = el('div', 'card-wrap');
+    var badges = el('div', 'badges');
+    if ((data.edited || []).indexOf(card.id) !== -1) badges.appendChild(el('span', 'badge', 'Edited'));
+    if (badges.children.length) wrap.appendChild(badges);
+
+    var scene = el('div', 'scene');
+    var flipper = el('button', 'flipper' + (flipped ? ' flipped' : ''));
+    flipper.type = 'button';
+    flipper.setAttribute('aria-pressed', String(flipped));
+    var front = el('div', 'face front'); front.setAttribute('aria-hidden', String(flipped));
+    front.appendChild(el('span', 'face-title', 'Front'));
+    front.appendChild(el('div', 'face-body', body(rendered.front, 'Front is empty')));
+    var back = el('div', 'face back'); back.setAttribute('aria-hidden', String(!flipped));
+    back.appendChild(el('span', 'face-title', 'Back'));
+    back.appendChild(el('div', 'face-body', body(rendered.back, 'Back is empty')));
+    flipper.appendChild(front); flipper.appendChild(back);
+    scene.appendChild(flipper); wrap.appendChild(scene); root.appendChild(wrap);
+
+    var grade = latestGrade(card.id);
+    if (flipped && grade) {
+      var panel = el('div', 'panel');
+      if (grade) {
+        panel.appendChild(el('h2', 'panel-title', 'Agent check'));
+        if (grade.answer) {
+          var answer = el('blockquote', 'answer'); answer.appendChild(el('span', null, 'Your answer'));
+          answer.appendChild(document.createTextNode(grade.answer)); panel.appendChild(answer);
+        }
+        var fb = el('p', 'feedback ' + grade.verdict);
+        var verdict = el('strong'); verdict.textContent = grade.verdict === 'pass' ? 'Correct' : 'Incorrect';
+        fb.appendChild(verdict);
+        if (grade.feedback) { var reason = el('span'); reason.textContent = grade.feedback; fb.appendChild(reason); }
+        panel.appendChild(fb);
+      }
+      root.appendChild(panel);
+    }
+    var st = stats();
+    if (st.graded === cards.length) {
+      var finish = el('button', 'finish', downloaded ? 'Download again' : 'Finish and download');
+      finish.type = 'button'; finish.onclick = download;
+      root.appendChild(finish);
+    }
+    var time = new Date(data.rev).toLocaleTimeString();
+    var line = 'Page updated ' + time + ' · ' + st.graded + ' of ' + cards.length + ' graded';
+    if (st.graded) line += ' · ' + Math.round(100 * st.passed / st.graded) + '% right first try (' + st.passed + ' of ' + st.graded + ')';
+    if (!grade) line += ' · waiting for your answer';
+    if (downloaded) line += ' · Session complete, downloaded ' + downloaded;
+    root.appendChild(el('div', 'status', line));
+    save();
+    flipper.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === ' ') { event.preventDefault(); flipped = !flipped; draw(); }
+    else if (event.key === 'ArrowRight' && index < cards.length - 1) { open(index + 1); draw(); }
+    else if (event.key === 'ArrowLeft' && index > 0) { open(index - 1); draw(); }
+  });
+
+  if (!cards.length) { root.textContent = 'This deck has no cards.'; } else { start(); draw(); }
+  // Local file in Claude Code: Claude rebuilds it as the session moves on.
+  if (data.reload) setTimeout(function () { location.reload(); }, 2500);
+})();
+</script>
+</body>
+</html>
