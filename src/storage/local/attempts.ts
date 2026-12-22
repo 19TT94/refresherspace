@@ -53,3 +53,14 @@ export const recordAttempt = (attempt: Attempt, passStartedAt: string) => {
   )
   localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify([...kept, attempt]))
 }
+
+/** Adds every entry to the log; nothing is replaced. */
+export const appendAttempts = (attempts: Attempt[]) => {
+  localStorage.setItem(
+    ATTEMPT_LOG_KEY,
+    JSON.stringify([...loadAttempts(), ...attempts]),
+  )
+}
+
+export const listAttempts = (deckId: string): Attempt[] =>
+  loadAttempts().filter((entry) => entry.deckId === deckId)

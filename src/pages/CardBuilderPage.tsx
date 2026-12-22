@@ -28,6 +28,10 @@ import {
   StatusMessage,
 } from '../components/ui'
 
+// Utils
+import { parseDeckExport } from '../lib/deckJson'
+import { loadSessionResults, parseGrades } from '../lib/sessionResults'
+
 // Types
 import type { Flashcard } from '../types/deck'
 import type { Note } from '../types/note'
@@ -62,6 +66,11 @@ const CardBuilderPage = () => {
   const [jsonModalOpen, setJsonModalOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
+  const [resultsStatus, setResultsStatus] = useState<string | null>(null)
+  // A chosen file that holds both cards and results, awaiting a choice
+  const [choiceFile, setChoiceFile] = useState<File | null>(null)
+  // Blocks a second import, which could save every result twice
+  const [importing, setImporting] = useState(false)
   const [activeCardId, setActiveCardId] = useState('')
   const [cardQuery, setCardQuery] = useState('')
   const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('preview')
@@ -165,7 +174,62 @@ const CardBuilderPage = () => {
 
   const handleImportClick = () => {
     setImportError(null)
+    setResultsStatus(null)
     fileInputRef.current?.click()
+  }
+
+  const loadResults = async (file: File) => {
+    const result = await loadSessionResults(file, deck.id, storage)
+    if (!result.ok) {
+      setImportError(result.error)
+      return
+    }
+
+    const { added, skipped } = result
+    setResultsStatus(
+      `Loaded ${added} new ${added === 1 ? 'result' : 'results'}.` +
+        (skipped > 0 ? ` Skipped ${skipped} for cards not in this deck.` : ''),
+    )
+  }
+
+  const runImportChoice = async (choice: 'both' | 'cards' | 'results') => {
+    const file = choiceFile
+    setChoiceFile(null)
+    if (!file) return
+
+    try {
+      if (choice !== 'results') {
+        // Cards first, so grades for cards the file adds are not skipped
+        const imported = await importJson(await file.text())
+        if (!imported.ok) {
+          setImportError(imported.error)
+          return
+        }
+      }
+    } catch (error) {
+      console.error(error)
+      setImportError('Could not import that file.')
+      return
+    }
+
+    if (choice === 'cards') return
+
+    try {
+      await loadResults(file)
+    } catch (error) {
+      console.error(error)
+      setImportError(
+        choice === 'both'
+          ? 'Cards imported. The results could not be saved.'
+          : 'Could not load those results.',
+      )
+    }
+  }
+
+  const handleImportChoice = async (choice: 'both' | 'cards' | 'results') => {
+    setImporting(true)
+    await runImportChoice(choice)
+    setImporting(false)
   }
 
   const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -173,8 +237,15 @@ const CardBuilderPage = () => {
     event.target.value = ''
     if (!file) return
 
+    setImporting(true)
     try {
       const raw = await file.text()
+      if (parseDeckExport(raw).ok && parseGrades(raw)?.length) {
+        setImportError(null)
+        setChoiceFile(file)
+        return
+      }
+
       const result = await importJson(raw)
       if (!result.ok) {
         setImportError(result.error)
@@ -182,8 +253,14 @@ const CardBuilderPage = () => {
       }
 
       setImportError(null)
+      // The cards are in, but say so if the file's results were unusable
+      if (JSON.parse(raw).session && !parseGrades(raw)) {
+        setResultsStatus('Cards imported. The study results could not be read.')
+      }
     } catch {
       setImportError('Could not read that file.')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -253,6 +330,7 @@ const CardBuilderPage = () => {
                 variant="secondary"
                 size="sm"
                 onClick={handleImportClick}
+                disabled={importing}
               >
                 Import JSON
               </Button>
@@ -273,6 +351,7 @@ const CardBuilderPage = () => {
             </HeaderActions>
           </TitleRow>
           {importError && <ImportError role="alert">{importError}</ImportError>}
+          {resultsStatus && <StatusMessage>{resultsStatus}</StatusMessage>}
           {(saveFailed || noteActionFailed) && (
             <StatusMessage $tone="danger">
               Could not save your changes.
@@ -365,6 +444,51 @@ const CardBuilderPage = () => {
         </EditorSection>
 
         <Modal
+          open={choiceFile !== null}
+          title="Import study file"
+          onClose={() => setChoiceFile(null)}
+        >
+          <ModalText>
+            This file has cards and study results. Importing the cards replaces
+            the ones in this deck.
+          </ModalText>
+          <ModalActions>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setChoiceFile(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleImportChoice('results')}
+            >
+              Results only
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleImportChoice('cards')}
+            >
+              Cards only
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => handleImportChoice('both')}
+            >
+              Both
+            </Button>
+          </ModalActions>
+        </Modal>
+
+        <Modal
           open={jsonModalOpen}
           title="JSON output"
           onClose={() => setJsonModalOpen(false)}
@@ -408,6 +532,18 @@ const ImportError = styled.p`
   margin: 0;
   font-size: ${({ theme }) => theme.fontSizes.sm};
   color: ${({ theme }) => theme.colors.danger};
+`
+
+const ModalText = styled.p`
+  margin: 0 0 ${({ theme }) => theme.spacing[4]};
+  color: ${({ theme }) => theme.colors.text};
+`
+
+const ModalActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[2]};
 `
 
 const Brand = styled.h1`

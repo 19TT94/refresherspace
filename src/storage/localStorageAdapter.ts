@@ -1,4 +1,9 @@
-import { latestVerdicts, recordAttempt } from './local/attempts'
+import {
+  appendAttempts,
+  latestVerdicts,
+  listAttempts,
+  recordAttempt,
+} from './local/attempts'
 import { addNote, markNoteDone, openNotesByCard } from './local/notes'
 import {
   createDeck,
@@ -27,6 +32,8 @@ export const createLocalStorageAdapter = (): AppStorage => ({
   },
   recordAttempt: async (attempt, passStartedAt) =>
     recordAttempt(attempt, passStartedAt),
+  appendAttempts: async (attempts) => appendAttempts(attempts),
+  listAttempts: async (deckId) => listAttempts(deckId),
   latestVerdicts: async (deckId, cardIds) => latestVerdicts(deckId, cardIds),
   addNote: async (deckId, cardId, text) => addNote(deckId, cardId, text),
   markNoteDone: async (noteId) => markNoteDone(noteId),
