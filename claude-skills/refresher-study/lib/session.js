@@ -1,23 +1,34 @@
-// Pure session logic. No imports: build.mjs inlines this file into the page.
+// Pure session logic, shared by build.mjs and export.mjs.
 
 /**
  * Markdown to plain text, close to what the app's remove-markdown call writes.
  * @param {string} markdown
  * @returns {string}
  */
-export const toPlainText = (markdown) =>
-  markdown
-    .replace(/```[^\n]*\n([\s\S]*?)```/g, '$1')
+export const toPlainText = (markdown) => {
+  /** @type {string[]} */
+  const code = []
+  // Code is literal: set it aside so the emphasis rules cannot touch it.
+  const keep = (/** @type {string} */ _, /** @type {string} */ text) =>
+    `\uE000${code.push(text) - 1}\uE000`
+
+  return markdown
+    .replace(/```[^\n]*\n([\s\S]*?)```/g, keep)
+    .replace(/`([^`]*)`/g, keep)
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s*>\s?/gm, '')
     .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(\*\*|__)(.*?)\1/gs, '$2')
-    .replace(/(\*|_)(.*?)\1/gs, '$2')
-    .replace(/`([^`]*)`/g, '$1')
+    // A marker next to a space is literal (2 * 3), not emphasis.
+    .replace(/\*\*(?=\S)(.*?\S)\*\*/gs, '$1')
+    .replace(/\*(?=\S)(.*?\S)\*/gs, '$1')
+    // Underscores mark emphasis only at word boundaries, never inside a name.
+    .replace(/(?<![\p{L}\p{N}_])(__|_)(?=\S)(.*?\S)\1(?![\p{L}\p{N}_])/gsu, '$2')
+    .replace(/\uE000(\d+)\uE000/g, (_, index) => code[Number(index)])
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+}
 
 /**
  * Applies edits by card id and attaches the session. Card ids and order are

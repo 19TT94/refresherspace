@@ -1,20 +1,19 @@
 // Usage: node build.mjs deck.json out.html [session.json] [--reload]
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { renderMarkdown } from './lib/markdown.bundle.mjs'
 import { buildExport } from './lib/session.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-// Keeps JSON safe inside a <script> block (and valid in older JS engines).
+// Keeps the data safe inside a <script> block, and ASCII so chat can publish it.
 /** @param {string} json */
 const escapeForScript = (json) =>
-  json
-    .replace(/</g, '\\u003c')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029')
+  json.replace(
+    /[<\u0080-\uffff]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  )
 
 /**
  * Builds the single-file page from a version-1 deck export JSON string.
@@ -27,34 +26,41 @@ const escapeForScript = (json) =>
  */
 export const buildPage = (rawDeck, session = {}, { reload = false } = {}) => {
   const exported = buildExport(JSON.parse(rawDeck), session) // refuses missing ids
-  const html = Object.fromEntries(
-    exported.deck.cards.map((/** @type {{id: string, front: string, back: string}} */ card) => [
-      card.id,
-      { front: renderMarkdown(card.front), back: renderMarkdown(card.back) },
-    ]),
+  // The page cannot render a missing side, and one bad card would blank it all.
+  const cards = exported.deck.cards.map(
+    (/** @type {{front?: string | null, back?: string | null}} */ card) => ({
+      ...card,
+      front: card.front ?? '',
+      back: card.back ?? '',
+    }),
   )
-  return renderTemplate({
+  const data = {
     ...exported,
-    html,
+    deck: { ...exported.deck, cards },
     edited: Object.keys(session.edits ?? {}),
     current: session.current ?? null,
     rev: Date.now(),
     reload,
-  })
+  }
+  const script = readFileSync(join(here, 'lib', 'page.bundle.js'), 'utf8')
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refresher study</title>
+</head>
+<body>
+<div id="root"></div>
+<script type="application/json" id="deck-data">${escapeForScript(JSON.stringify(data))}</script>
+<script>${script.replace(/<\/script/gi, '<\\/script')}</script>
+</body>
+</html>
+`
 }
 
-/** @param {unknown} deck */
-const renderTemplate = (deck) => {
-  const template = readFileSync(join(here, 'template.html'), 'utf8')
-  const inline = (/** @type {string} */ file) =>
-    readFileSync(join(here, 'lib', file), 'utf8').replace(/^export /gm, '')
-  const sessionJs = inline('session.js')
-  return template
-    .replace('/*__SESSION_JS__*/', () => sessionJs)
-    .replace('__DECK_JSON__', () => escapeForScript(JSON.stringify(deck)))
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Real paths on both sides: the skill folder is usually installed as a symlink.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   const reload = args.includes('--reload')
   const [input, output, sessionPath] = args.filter((arg) => arg !== '--reload')

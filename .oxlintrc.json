@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["claude-skills/**/lib/*.bundle.mjs"],
+  "ignorePatterns": ["claude-skills/**/lib/*.bundle.js"],
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
