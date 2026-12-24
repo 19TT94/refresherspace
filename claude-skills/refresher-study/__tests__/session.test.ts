@@ -43,6 +43,30 @@ describe('buildExport', () => {
     expect(out.deck.id).toBe('deck-1')
   })
 
+  it("keeps file-pattern asterisks in an edited card's plain text", () => {
+    const out = buildExport(source, {
+      edits: { a: { back: '`**/*.js` matches every **script**' } },
+    })
+
+    expect(out.deck.cards[0].backPlain).toBe('**/*.js matches every script')
+  })
+
+  it("keeps underscores inside names in an edited card's plain text", () => {
+    const out = buildExport(source, {
+      edits: { a: { back: 'snake_case_name and stop_reason are _fields_' } },
+    })
+
+    expect(out.deck.cards[0].backPlain).toBe('snake_case_name and stop_reason are fields')
+  })
+
+  it("keeps asterisks used as multiplication in an edited card's plain text", () => {
+    const out = buildExport(source, {
+      edits: { a: { back: '2 * 3 * 4 is *not* 9' } },
+    })
+
+    expect(out.deck.cards[0].backPlain).toBe('2 * 3 * 4 is not 9')
+  })
+
   it('exports grades with the answer and feedback; the deck part imports in the app', () => {
     const out = buildExport(source, {
       grades: [

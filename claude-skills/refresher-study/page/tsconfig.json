@@ -1,0 +1,5 @@
+{
+  "extends": "../../../tsconfig.app.json",
+  "compilerOptions": { "tsBuildInfoFile": "../../dist/tsbuildinfo" },
+  "include": ["page.tsx", "../../../src/styles/styled.d.ts"]
+}

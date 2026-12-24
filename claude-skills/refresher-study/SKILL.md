@@ -21,7 +21,7 @@ practice mode: same flip card, theme and Markdown rendering (raw HTML in a card
 shows as text, as in the app), and the same "Agent check" panel showing the
 user's answer, your verdict and feedback. It has no inputs. Its only button is
 **Finish and download**, which appears once every card is graded. Space
-flips, arrow keys move, `#N` in the address opens card N. A graded card
+flips, arrow keys move. A graded card
 opens on its back so the answer and verdict are visible.
 
 1. Get the deck JSON: a pasted or attached Refresher Space export (View JSON /
@@ -51,8 +51,9 @@ opens on its back so the answer and verdict are visible.
    - **Regular chat (a sandbox, no access to the user's disk):** build without
      `--reload`, then present the HTML as an artifact and republish the same
      artifact after each step (new card, edit, grade) so the user sees the
-     update. If you cannot run Node, tell the user and write the HTML yourself
-     from `template.html`, filling in the deck JSON and rendering the Markdown.
+     update. Publish the file `build.mjs` wrote; never retype or rewrite its
+     contents. If you cannot run Node, or cannot publish a file that size, tell
+     the user exactly what failed and stop.
    Edits show with an "Edited" badge and grades show under the card.
 
 ## 2. Grade as you go
@@ -152,5 +153,6 @@ notes. Then carry on with the card.
 
 - `build.mjs`: `node build.mjs deck.json out.html [session.json] [--reload]`
 - `export.mjs`: `node export.mjs deck.json session.json out.json`
-- `template.html`: the page (inline CSS and JS, no external assets)
-- `lib/session.js`: edit/export logic (tested); `lib/markdown.bundle.mjs`: the app's Markdown pipeline, prebundled (rebuild with `node tools/bundle-markdown.mjs` from the repo root)
+- `lib/page.bundle.js`: the page, compiled and inlined by `build.mjs`; never edit it by hand
+- `page/page.tsx`: the page's source, built from the app's components (rebuild with `node claude-skills/refresher-study/tools/bundle-page.mjs` from the repo root)
+- `lib/session.js`: edit/export logic (tested)
