@@ -64,7 +64,7 @@ const Backdrop = styled.div`
   align-items: center;
   justify-content: center;
   padding: ${({ theme }) => theme.spacing[4]};
-  background: rgba(26, 35, 50, 0.5);
+  background: ${({ theme }) => theme.colors.overlay};
 `
 
 const Dialog = styled.div<{ $maxWidth?: string }>`

@@ -82,7 +82,7 @@ const MarkdownBody = styled.div`
     padding: ${({ theme }) => theme.spacing[3]};
     border-radius: ${({ theme }) => theme.radii.md};
     background: ${({ theme }) => theme.colors.secondary};
-    color: #e6edf3;
+    color: ${({ theme }) => theme.colors.codeText};
     overflow: auto;
   }
 
@@ -98,14 +98,14 @@ const MarkdownBody = styled.div`
   /* highlight.js token colors (dark code panels) */
   .hljs-comment,
   .hljs-quote {
-    color: #8b9bb4;
+    color: ${({ theme }) => theme.colors.codeComment};
     font-style: italic;
   }
 
   .hljs-keyword,
   .hljs-selector-tag,
   .hljs-addition {
-    color: #ff7b72;
+    color: ${({ theme }) => theme.colors.codeKeyword};
   }
 
   .hljs-number,
@@ -114,7 +114,7 @@ const MarkdownBody = styled.div`
   .hljs-literal,
   .hljs-doctag,
   .hljs-regexp {
-    color: #a5d6ff;
+    color: ${({ theme }) => theme.colors.codeString};
   }
 
   .hljs-title,
@@ -122,7 +122,7 @@ const MarkdownBody = styled.div`
   .hljs-name,
   .hljs-selector-id,
   .hljs-selector-class {
-    color: #d2a8ff;
+    color: ${({ theme }) => theme.colors.codeTitle};
   }
 
   .hljs-attribute,
@@ -131,7 +131,7 @@ const MarkdownBody = styled.div`
   .hljs-template-variable,
   .hljs-class .hljs-title,
   .hljs-type {
-    color: #79c0ff;
+    color: ${({ theme }) => theme.colors.codeAttr};
   }
 
   .hljs-symbol,

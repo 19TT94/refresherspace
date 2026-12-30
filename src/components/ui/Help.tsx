@@ -144,7 +144,7 @@ const InfoModal = styled.div`
   align-items: center;
   justify-content: center;
   padding: ${({ theme }) => theme.spacing[4]};
-  background: rgba(26, 35, 50, 0.4);
+  background: ${({ theme }) => theme.colors.overlaySoft};
 `
 
 const InfoCard = styled.p`
