@@ -1,5 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
+// Components
+import SettingsMenu from './components/SettingsMenu'
+
 // Pages
 import CardBuilderPage from './pages/CardBuilderPage'
 import ComponentLibrary from './pages/ComponentLibrary'
@@ -16,6 +19,7 @@ const App = () => {
         <Route path="/components" element={<ComponentLibrary />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <SettingsMenu />
     </BrowserRouter>
   )
 }

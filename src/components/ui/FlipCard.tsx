@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
-import styled from 'styled-components'
+import styled, { ThemeProvider, useTheme } from 'styled-components'
+import type { DefaultTheme } from 'styled-components'
+
+// Styles
+import { cardLooks, useCardLook } from '../../styles/cardLooks'
+import type { CardLookId } from '../../styles/cardLooks'
 
 interface FlipCardProps {
   front: ReactNode
@@ -17,38 +22,48 @@ export const FlipCard = ({
   onToggle,
   interactive = true,
 }: FlipCardProps) => {
+  const look = useCardLook()
+  const base = useTheme()
+  // Look colors are plain strings; the base theme types them as literals.
+  const lookTheme = {
+    ...base,
+    colors: { ...base.colors, ...cardLooks[look].colors },
+  } as DefaultTheme
+
   const faces = (
     <Flipper $flipped={flipped}>
-      <Face $side="front" aria-hidden={flipped}>
-        <FaceTitle>Front</FaceTitle>
+      <Face $side="front" $look={look} aria-hidden={flipped}>
+        <FaceTitle $look={look}>Front</FaceTitle>
         <FaceBody>{front}</FaceBody>
       </Face>
-      <Face $side="back" aria-hidden={!flipped}>
-        <FaceTitle>Back</FaceTitle>
+      <Face $side="back" $look={look} aria-hidden={!flipped}>
+        <FaceTitle $look={look}>Back</FaceTitle>
         <FaceBody>{back}</FaceBody>
       </Face>
     </Flipper>
   )
 
   return (
-    <Scene>
-      {interactive ? (
-        <FlipButton
-          type="button"
-          onClick={onToggle}
-          aria-pressed={flipped}
-          aria-label={
-            flipped
-              ? 'Showing back. Click to show front'
-              : 'Showing front. Click to show back'
-          }
-        >
-          {faces}
-        </FlipButton>
-      ) : (
-        <StaticFaces>{faces}</StaticFaces>
-      )}
-    </Scene>
+    <ThemeProvider theme={lookTheme}>
+      <Scene>
+        {interactive ? (
+          <FlipButton
+            type="button"
+            onClick={onToggle}
+            aria-pressed={flipped}
+            aria-label={
+              flipped
+                ? 'Showing back. Click to show front'
+                : 'Showing front. Click to show back'
+            }
+          >
+            {faces}
+          </FlipButton>
+        ) : (
+          <StaticFaces>{faces}</StaticFaces>
+        )}
+      </Scene>
+    </ThemeProvider>
   )
 }
 
@@ -101,7 +116,7 @@ const Flipper = styled.div<{ $flipped: boolean }>`
   }
 `
 
-const Face = styled.div<{ $side: 'front' | 'back' }>`
+const Face = styled.div<{ $side: 'front' | 'back'; $look: CardLookId }>`
   position: absolute;
   inset: 0;
   display: flex;
@@ -121,15 +136,17 @@ const Face = styled.div<{ $side: 'front' | 'back' }>`
   transform: ${({ $side }) =>
     $side === 'back' ? 'rotateY(180deg)' : 'rotateY(0deg)'};
   overflow: hidden;
+  ${({ $look }) => cardLooks[$look].face}
 `
 
-const FaceTitle = styled.span`
+const FaceTitle = styled.span<{ $look: CardLookId }>`
   flex-shrink: 0;
   font-size: ${({ theme }) => theme.fontSizes.xs};
   font-weight: ${({ theme }) => theme.fontWeights.semibold};
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.muted};
+  ${({ $look }) => cardLooks[$look].title}
 `
 
 const FaceBody = styled.div`
